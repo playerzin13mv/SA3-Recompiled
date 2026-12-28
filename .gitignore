@@ -1,0 +1,4 @@
+*.gba
+*.zip
+build/
+.gradle/
