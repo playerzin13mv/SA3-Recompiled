@@ -1,92 +1,193 @@
 package io.github.sa3port;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.DragEvent;
 import android.view.View;
 import android.widget.*;
 import java.io.*;
 import java.security.MessageDigest;
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.zip.*;
 
 public class MainActivity extends Activity {
     static final String SHA1 = "685af3a2dc0f1b3f8922e73ec42c1dc92e210e39";
     static final int PICK_ROM = 1, PICK_MOD = 2;
     SharedPreferences prefs;
-    LinearLayout root;
+    LinearLayout page;
+    int tab = 0;
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
+        if (b != null) tab = b.getInt("tab");
         draw();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        b.putInt("tab", tab);
     }
 
     File rom() { return new File(getFilesDir(), "baserom_sa3.gba"); }
     File mods() { File d = new File(getFilesDir(), "mods"); d.mkdirs(); return d; }
 
+    GradientDrawable box(int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color); g.setCornerRadius(24);
+        return g;
+    }
+    LinearLayout column(int orientation) {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(orientation);
+        return l;
+    }
+
     void draw() {
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(48, 96, 48, 96);
+        LinearLayout root = column(LinearLayout.VERTICAL);
+        root.setBackgroundColor(0xFF0B1A3A);
+        root.setPadding(32, 24, 32, 24);
         root.setFitsSystemWindows(true);
-        ScrollView s = new ScrollView(this);
-        s.addView(root);
-        setContentView(s);
-
-        text("SA3 Launcher", 28);
-        text(rom().exists() ? "ROM: OK" : "ROM: nenhuma selecionada", 16);
-        button("Selecionar ROM (.gba ou .zip)", v -> pick(PICK_ROM));
-
-        text("Mods", 20);
-        File[] list = mods().listFiles(File::isDirectory);
-        if (list == null || list.length == 0) text("Nenhum mod instalado", 14);
-        else {
-            Arrays.sort(list);
-            for (File m : list) {
-                Switch sw = new Switch(this);
-                sw.setText(m.getName());
-                sw.setChecked(prefs.getBoolean("mod:" + m.getName(), false));
-                sw.setOnCheckedChangeListener((x, on) -> prefs.edit().putBoolean("mod:" + m.getName(), on).apply());
-                root.addView(sw);
-            }
+        LinearLayout tabs = column(LinearLayout.HORIZONTAL);
+        String[] names = {"JOGAR", "MODS", "MULTIPLAYER"};
+        for (int i = 0; i < names.length; i++) {
+            final int n = i;
+            Button b = button(tabs, names[i], v -> { tab = n; draw(); });
+            b.setBackground(box(i == tab ? 0xFF1E6BFF : 0xFF1B2C55));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            lp.setMargins(8, 0, 8, 16);
+            b.setLayoutParams(lp);
         }
-        button("Importar mod (.zip)", v -> pick(PICK_MOD));
+        root.addView(tabs);
+        page = column(LinearLayout.VERTICAL);
+        if (tab == 1) {
+            drawMods();
+            root.addView(page, new LinearLayout.LayoutParams(-1, 0, 1));
+        } else {
+            if (tab == 0) drawPlay(); else drawMulti();
+            ScrollView s = new ScrollView(this);
+            s.addView(page);
+            root.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
+        }
+        setContentView(root);
+    }
 
-        text("Multiplayer", 20);
+    void drawPlay() {
+        text(page, "SONIC ADVANCE 3", 32);
+        text(page, rom().exists() ? "ROM: OK" : "ROM: nenhuma selecionada", 16);
+        button(page, "Selecionar ROM (.gba ou .zip)", v -> pick(PICK_ROM));
+        button(page, "▶ JOGAR", v -> play()).setBackground(box(0xFFE0A100));
+    }
+
+    void drawMulti() {
         Switch ghost = new Switch(this);
-        ghost.setText("Ghost Sync");
+        ghost.setText("Ghost Sync"); ghost.setTextColor(Color.WHITE);
         ghost.setChecked(prefs.getBoolean("ghost", false));
         ghost.setOnCheckedChangeListener((x, on) -> prefs.edit().putBoolean("ghost", on).apply());
-        root.addView(ghost);
-        EditText name = field("Seu nome", "name");
-        EditText server = field("Servidor (endereço:porta)", "server");
-        EditText room = field("Sala", "room");
-
-        button("JOGAR", v -> {
-            prefs.edit().putString("name", name.getText().toString())
-                .putString("server", server.getText().toString())
-                .putString("room", room.getText().toString()).apply();
-            play();
-        });
+        page.addView(ghost);
+        field("Seu nome", "name");
+        field("Servidor (endereço:porta)", "server");
+        field("Sala", "room");
     }
 
-    void text(String t, int size) {
+    // Ordem = prioridade: o de cima vence.
+    ArrayList<String> active() {
+        ArrayList<String> a = new ArrayList<>();
+        for (String n : prefs.getString("active", "").split("\n"))
+            if (!n.isEmpty() && new File(mods(), n).isDirectory() && !a.contains(n)) a.add(n);
+        return a;
+    }
+
+    void move(String name, boolean on, String before) {
+        if (name.equals(before)) return;
+        ArrayList<String> a = active();
+        a.remove(name);
+        if (on) {
+            int i = before == null ? -1 : a.indexOf(before);
+            a.add(i < 0 ? a.size() : i, name);
+        }
+        prefs.edit().putString("active", String.join("\n", a)).apply();
+        page.post(this::draw);
+    }
+
+    void drawMods() {
+        ArrayList<String> on = active(), off = new ArrayList<>();
+        File[] list = mods().listFiles(File::isDirectory);
+        if (list != null) for (File m : list)
+            if (!on.contains(m.getName())) off.add(m.getName());
+        Collections.sort(off);
+        LinearLayout cols = column(LinearLayout.HORIZONTAL);
+        modColumn(cols, "★ MODS ATIVOS ★", on, true);
+        modColumn(cols, "★ MODS INATIVOS ★", off, false);
+        page.addView(cols, new LinearLayout.LayoutParams(-1, 0, 1));
+        text(page, "Segure e arraste. O de cima tem prioridade.", 12);
+        button(page, "Importar mod (.zip)", v -> pick(PICK_MOD));
+    }
+
+    void modColumn(LinearLayout cols, String title, ArrayList<String> names, boolean on) {
+        LinearLayout c = column(LinearLayout.VERTICAL);
+        c.setPadding(16, 8, 16, 8);
+        c.setBackground(box(on ? 0xFF16336E : 0xFF1B2C55));
+        text(c, title, 18);
+        if (names.isEmpty()) text(c, "- Nenhum -", 14);
+        for (String n : names) {
+            TextView row = text(c, n, 16);
+            row.setPadding(24, 24, 24, 24);
+            row.setOnLongClickListener(v -> v.startDragAndDrop(
+                ClipData.newPlainText("mod", n), new View.DragShadowBuilder(v), n, 0));
+            row.setOnDragListener(drop(on, n));
+        }
+        ScrollView s = new ScrollView(this);
+        s.setFillViewport(true);
+        s.addView(c);
+        s.setOnDragListener(drop(on, null));
+        c.setOnDragListener(drop(on, null));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
+        lp.setMargins(8, 0, 8, 0);
+        cols.addView(s, lp);
+    }
+
+    View.OnDragListener drop(boolean on, String before) {
+        return (v, e) -> {
+            if (e.getAction() == DragEvent.ACTION_DROP && e.getLocalState() instanceof String)
+                move((String) e.getLocalState(), on, before);
+            return true;
+        };
+    }
+
+    TextView text(LinearLayout to, String t, int size) {
         TextView v = new TextView(this);
-        v.setText(t); v.setTextSize(size); v.setPadding(0, 24, 0, 8);
-        root.addView(v);
+        v.setText(t); v.setTextSize(size); v.setTextColor(Color.WHITE); v.setPadding(0, 12, 0, 8);
+        to.addView(v);
+        return v;
     }
-    void button(String t, View.OnClickListener l) {
+    Button button(LinearLayout to, String t, View.OnClickListener l) {
         Button b = new Button(this);
-        b.setText(t); b.setOnClickListener(l);
-        root.addView(b);
+        b.setText(t); b.setOnClickListener(l); b.setTextColor(Color.WHITE);
+        b.setBackground(box(0xFF1E6BFF));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, 8, 0, 8);
+        to.addView(b, lp);
+        return b;
     }
-    EditText field(String hint, String key) {
+    void field(String hint, String key) {
         EditText e = new EditText(this);
         e.setHint(hint); e.setSingleLine(); e.setText(prefs.getString(key, ""));
-        root.addView(e);
-        return e;
+        e.setTextColor(Color.WHITE); e.setHintTextColor(0xFF8FA6D6);
+        e.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(Editable s) { prefs.edit().putString(key, s.toString()).apply(); }
+        });
+        page.addView(e);
     }
     void pick(int code) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -163,9 +264,7 @@ public class MainActivity extends Activity {
             w.println("ghost_sync=" + prefs.getBoolean("ghost", false));
             for (String k : new String[]{"name", "server", "room"})
                 w.println(k + "=" + prefs.getString(k, ""));
-            File[] list = mods().listFiles(File::isDirectory);
-            if (list != null) for (File m : list)
-                if (prefs.getBoolean("mod:" + m.getName(), false)) w.println("mod=" + m.getName());
+            for (String m : active()) w.println("mod=" + m);
         } catch (IOException e) { toast("Erro: " + e.getMessage()); return; }
         toast("Configuração salva. O motor do jogo ainda não foi integrado.");
     }
