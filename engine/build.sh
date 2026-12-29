@@ -22,12 +22,15 @@ cp "$HERE/render_stub.c" src/platform/pret_sdl/render_stub.c
 INC="-iquote include -iquote ext/lua/src -I$P/include -I$P/include/SDL2"
 FLAGS="-O2 -fPIC -fwrapv -w -DLUA_USE_C89 -DDEBUG=0"
 mkdir -p obj
-n=0
+n=0; fail=""
 for f in $(find src -name '*.c'); do
   o="obj/$((n+=1))"
-  "$CC" -E $INC $FLAGS "$f" -o "$o.i"
-  tools/preproc/preproc "$o.i" sdl "" | "$CC" $FLAGS -x c -c -o "$o.o" - || { echo "ERRO em $f"; exit 1; }
+  # continua depois de um erro, para o log mostrar todos de uma vez
+  if ! { "$CC" -E $INC $FLAGS "$f" -o "$o.i" && tools/preproc/preproc "$o.i" sdl "" | "$CC" $FLAGS -x c -c -o "$o.o" -; }; then
+    fail="$fail $f"
+  fi
 done
+[ -z "$fail" ] || { echo "ERRO em:$fail"; exit 1; }
 for f in ext/lua/src/*.c ext/stb/sa3_vorbis.c; do
   "$CC" $FLAGS -std=gnu99 -iquote ext/lua/src -c "$f" -o "obj/$((n+=1)).o"
 done

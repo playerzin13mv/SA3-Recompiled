@@ -13,3 +13,27 @@ sub(head, head + '\n#ifdef __ANDROID__\n    return requestedFrames;\n#else')
 end = s.index('\n}\n', s.index('#ifdef __ANDROID__\n    return requestedFrames;'))
 s = s[:end] + '\n#endif' + s[end:]
 p.write_text(s)
+
+def edit(path, old, new):
+    f = pathlib.Path(path)
+    t = f.read_text()
+    assert old in t, path + ': trecho nao encontrado: ' + old
+    f.write_text(t.replace(old, new))
+
+PATHS = 'src/platform/shared/platform_paths.c'
+edit(PATHS, 'st_mtimespec', 'st_mtim')
+line = 'pthread_attr_set_qos_class_np(&attr, QOS_CLASS_USER_INITIATED, 0);'
+edit(PATHS, line, '\n#ifndef __ANDROID__\n            ' + line + '\n#endif\n')
+LUA = pathlib.Path('src/platform/shared/mod_lua.c')
+LUA.write_text("""#ifdef __ANDROID__
+#include <stdint.h>
+#include <time.h>
+#define CLOCK_UPTIME_RAW CLOCK_MONOTONIC
+static inline uint64_t clock_gettime_nsec_np(clockid_t id)
+{
+    struct timespec t;
+    clock_gettime(id, &t);
+    return (uint64_t)t.tv_sec * 1000000000ULL + (uint64_t)t.tv_nsec;
+}
+#endif
+""" + LUA.read_text())
