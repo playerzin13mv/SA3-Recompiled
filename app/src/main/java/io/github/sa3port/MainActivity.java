@@ -20,7 +20,7 @@ import java.util.zip.*;
 
 public class MainActivity extends Activity {
     static final String SHA1 = "685af3a2dc0f1b3f8922e73ec42c1dc92e210e39";
-    static final int PICK_ROM = 1, PICK_MOD = 2;
+    static final int PICK_ROM = 1, PICK_MOD = 2, SAVE_LOG = 3;
     SharedPreferences prefs;
     LinearLayout page;
     int tab = 0;
@@ -85,6 +85,8 @@ public class MainActivity extends Activity {
         text(page, rom().exists() ? "ROM: OK" : "ROM: nenhuma selecionada", 16);
         button(page, "Selecionar ROM (.gba ou .zip)", v -> pick(PICK_ROM));
         button(page, "▶ JOGAR", v -> play()).setBackground(box(0xFFE0A100));
+        button(page, "Salvar log do motor", v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "motor.txt"), SAVE_LOG));
     }
 
     void drawMulti() {
@@ -198,6 +200,13 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         if (result != RESULT_OK || data == null) return;
+        if (code == SAVE_LOG) {
+            try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+                java.nio.file.Files.copy(new File(getFilesDir(), "motor.log").toPath(), out);
+                toast("Log salvo");
+            } catch (Exception e) { toast("Sem log: " + e.getMessage()); }
+            return;
+        }
         try (InputStream in = new BufferedInputStream(getContentResolver().openInputStream(data.getData()))) {
             if (code == PICK_ROM) importRom(in); else importMod(in);
             toast("Importado!");
@@ -266,7 +275,7 @@ public class MainActivity extends Activity {
                 w.println(k + "=" + prefs.getString(k, ""));
             for (String m : active()) w.println("mod=" + m);
         } catch (IOException e) { toast("Erro: " + e.getMessage()); return; }
-        toast("Configuração salva. O motor do jogo ainda não foi integrado.");
+        startActivity(new Intent(this, GameActivity.class));
     }
 
     void toast(String t) { Toast.makeText(this, t, Toast.LENGTH_LONG).show(); }

@@ -58,3 +58,15 @@ edit('src/malloc_ewram.c', '#include <malloc/malloc.h>', '''#ifdef __ANDROID__
 #else
 #include <malloc/malloc.h>
 #endif''')
+
+# pasta de trabalho e log no Android
+edit(SDL, 'int main(int argc, char **argv)\n{\n', '''int main(int argc, char **argv)
+{
+#ifdef __ANDROID__
+    if (chdir(SDL_AndroidGetInternalStoragePath()) == 0) {
+        freopen("motor.log", "w", stdout);
+        freopen("motor.log", "a", stderr);
+        setvbuf(stdout, NULL, _IOLBF, 0);
+    }
+#endif
+''')

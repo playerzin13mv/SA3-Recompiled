@@ -7,11 +7,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Motor
+        run: |
+          git clone --depth 1 https://github.com/SFRMacPorts/sa3mac
+          (cd sa3mac && bash ../engine/build.sh "$GITHUB_WORKSPACE/engine")
+          M=app/src/main
+          mkdir -p $M/jniLibs/arm64-v8a $M/assets $M/java/org/libsdl
+          cp sa3mac/libmain.so sa3mac/deps/prefix/lib/libSDL2.so $M/jniLibs/arm64-v8a/
+          cp -r sa3mac/data $M/assets/
+          cp -r sa3mac/deps/sdl/android-project/app/src/main/java/org/libsdl/app $M/java/org/libsdl/
+          rm -rf sa3mac
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
       - run: gradle assembleDebug
-      - run: gh release create "build-${{ github.run_number }}-${{ github.run_attempt }}" app/build/outputs/apk/debug/*.apk --target "$GITHUB_SHA" --title "Build ${{ github.run_number }}" --notes "APK de teste"
+      - run: gh release create "build-${{ github.run_number }}-${{ github.run_attempt }}" app/build/outputs/apk/debug/*.apk --target "$GITHUB_SHA" --title "SA3 Recompiled (build ${{ github.run_number }})" --notes "APK de teste"
         env:
           GH_TOKEN: ${{ github.token }}
