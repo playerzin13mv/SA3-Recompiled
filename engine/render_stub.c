@@ -35,3 +35,18 @@ bool GpuHudHasSprites(void) { return 0; }
 uint16_t *GpuUiOverlay(void) { return 0; }
 void GpuPresentWorld(const SDL_Rect *dst) {}
 void GpuPresentHud(void) {}
+
+/* Funcoes de memoria do macOS, usadas so em diagnosticos. */
+#include <malloc.h>
+#include <string.h>
+
+size_t malloc_zone_pressure_relief(void *zone, size_t goal) { (void)zone; (void)goal; return 0; }
+
+typedef struct { unsigned blocks_in_use; size_t size_in_use, max_size_in_use, size_allocated; } ZoneStats;
+
+void malloc_zone_statistics(void *zone, ZoneStats *stats)
+{
+    (void)zone;
+    memset(stats, 0, sizeof(*stats));
+    stats->size_in_use = mallinfo().uordblks;
+}
