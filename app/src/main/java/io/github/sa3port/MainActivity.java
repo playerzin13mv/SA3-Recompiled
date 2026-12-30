@@ -51,42 +51,70 @@ public class MainActivity extends Activity {
         return l;
     }
 
+    static void immersive(android.view.Window w) {
+        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) immersive(getWindow());
+    }
+
     void draw() {
-        LinearLayout root = column(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xFF0B1A3A);
-        root.setPadding(32, 24, 32, 24);
-        root.setFitsSystemWindows(true);
-        LinearLayout tabs = column(LinearLayout.HORIZONTAL);
-        String[] names = {"JOGAR", "MODS", "MULTIPLAYER"};
+        LinearLayout root = column(LinearLayout.HORIZONTAL);
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{0xFF06102B, 0xFF12347A, 0xFF0A1838}));
+        root.setPadding(48, 32, 48, 32);
+        LinearLayout tabs = column(LinearLayout.VERTICAL);
+        tabs.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        String[] names = {"▶\nJogar", "🧩\nMods", "👥\nOnline"};
         for (int i = 0; i < names.length; i++) {
             final int n = i;
             Button b = button(tabs, names[i], v -> { tab = n; draw(); });
-            b.setBackground(box(i == tab ? 0xFF1E6BFF : 0xFF1B2C55));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-            lp.setMargins(8, 0, 8, 16);
-            b.setLayoutParams(lp);
+            b.setAllCaps(false);
+            b.setTextSize(16);
+            b.setBackground(box(i == tab ? 0xFF1E6BFF : 0x33FFFFFF));
         }
-        root.addView(tabs);
+        root.addView(tabs, new LinearLayout.LayoutParams((int) (96 * getResources().getDisplayMetrics().density), -1));
         page = column(LinearLayout.VERTICAL);
         if (tab == 1) {
             drawMods();
-            root.addView(page, new LinearLayout.LayoutParams(-1, 0, 1));
+            page.setPadding(32, 0, 0, 0);
+            root.addView(page, new LinearLayout.LayoutParams(0, -1, 1));
         } else {
             if (tab == 0) drawPlay(); else drawMulti();
             ScrollView s = new ScrollView(this);
             s.addView(page);
-            root.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
+            page.setPadding(32, 0, 0, 0);
+            root.addView(s, new LinearLayout.LayoutParams(0, -1, 1));
         }
         setContentView(root);
     }
 
     void drawPlay() {
-        text(page, "SONIC ADVANCE 3", 32);
-        text(page, rom().exists() ? "ROM: OK" : "ROM: nenhuma selecionada", 16);
-        button(page, "Selecionar ROM (.gba ou .zip)", v -> pick(PICK_ROM));
-        button(page, "▶ JOGAR", v -> play()).setBackground(box(0xFFE0A100));
-        button(page, "Salvar log do motor", v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "motor.txt"), SAVE_LOG));
+        TextView title = text(page, "SA3 Recompiled", 40);
+        title.setTypeface(null, android.graphics.Typeface.BOLD_ITALIC);
+        title.setShadowLayer(12, 4, 4, 0xFF000000);
+        text(page, "Sonic Advance 3 no Android", 16).setTextColor(0xFF9DBBFF);
+        TextView status = text(page, rom().exists() ? "✔  ROM pronta" : "✖  Nenhuma ROM selecionada", 16);
+        status.setBackground(box(rom().exists() ? 0x5522C55E : 0x55EF4444));
+        status.setPadding(32, 24, 32, 24);
+        Button go = button(page, "▶  JOGAR", v -> play());
+        go.setTextSize(24);
+        go.setBackground(box(0xFFE0A100));
+        LinearLayout row = column(LinearLayout.HORIZONTAL);
+        page.addView(row);
+        half(button(row, "📁  Selecionar ROM", v -> pick(PICK_ROM)));
+        half(button(row, "📄  Salvar log", v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "motor.txt"), SAVE_LOG)));
+    }
+    void half(Button b) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+        lp.setMargins(8, 8, 8, 8);
+        b.setLayoutParams(lp);
+        b.setBackground(box(0x33FFFFFF));
     }
 
     void drawMulti() {

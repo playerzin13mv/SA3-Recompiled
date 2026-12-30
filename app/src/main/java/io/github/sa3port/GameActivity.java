@@ -12,6 +12,11 @@ public class GameActivity extends SDLActivity {
         super.onCreate(b);
     }
 
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) MainActivity.immersive(getWindow());
+    }
+
     // Copia assets/data (scripts Lua) para a pasta do app
     private void copy(String path) throws IOException {
         String[] children = getAssets().list(path);
