@@ -69,10 +69,18 @@ public class MainActivity extends Activity {
         root.setPadding(48, 32, 48, 32);
         LinearLayout tabs = column(LinearLayout.VERTICAL);
         tabs.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        String[] names = {"▶\nJogar", "🧩\nMods", "👥\nOnline"};
+        String[] names = {"Jogar", "Mods", "Online"};
+        int[] icons = {R.drawable.ic_play, R.drawable.ic_mods, R.drawable.ic_online};
         for (int i = 0; i < names.length; i++) {
             final int n = i;
-            Button b = button(tabs, names[i], v -> { tab = n; draw(); });
+            Button b = button(tabs, names[i], v -> {
+                if (tab == n) return;
+                tab = n; draw();
+                page.setAlpha(0); page.setTranslationX(120);
+                page.animate().alpha(1).translationX(0).setDuration(250);
+            });
+            b.setCompoundDrawablesWithIntrinsicBounds(0, icons[i], 0, 0);
+            b.setPadding(0, 20, 0, 12);
             b.setAllCaps(false);
             b.setTextSize(16);
             b.setBackground(box(i == tab ? 0xFF1E6BFF : 0x33FFFFFF));
@@ -94,20 +102,28 @@ public class MainActivity extends Activity {
     }
 
     void drawPlay() {
-        TextView title = text(page, "SA3 Recompiled", 40);
-        title.setTypeface(null, android.graphics.Typeface.BOLD_ITALIC);
+        LinearLayout head = column(LinearLayout.HORIZONTAL);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        float d = getResources().getDisplayMetrics().density;
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        logo.setImageResource(R.drawable.logo);
+        logo.setAdjustViewBounds(true);
+        head.addView(logo, new LinearLayout.LayoutParams((int) (230 * d), -2));
+        TextView title = text(head, "  Recompiled", 30);
+        title.setTypeface(font());
         title.setShadowLayer(12, 4, 4, 0xFF000000);
+        page.addView(head);
         text(page, "Sonic Advance 3 no Android", 16).setTextColor(0xFF9DBBFF);
         TextView status = text(page, rom().exists() ? "✔  ROM pronta" : "✖  Nenhuma ROM selecionada", 16);
         status.setBackground(box(rom().exists() ? 0x5522C55E : 0x55EF4444));
         status.setPadding(32, 24, 32, 24);
-        Button go = button(page, "▶  JOGAR", v -> play());
+        Button go = button(page, "JOGAR", v -> play());
         go.setTextSize(24);
         go.setBackground(box(0xFFE0A100));
         LinearLayout row = column(LinearLayout.HORIZONTAL);
         page.addView(row);
-        half(button(row, "📁  Selecionar ROM", v -> pick(PICK_ROM)));
-        half(button(row, "📄  Salvar log", v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+        half(button(row, "Selecionar ROM", v -> pick(PICK_ROM)));
+        half(button(row, "Salvar log", v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "motor.txt"), SAVE_LOG)));
     }
     void half(Button b) {
@@ -193,15 +209,21 @@ public class MainActivity extends Activity {
         };
     }
 
+    android.graphics.Typeface face;
+    android.graphics.Typeface font() {
+        if (face == null) face = android.graphics.Typeface.createFromAsset(getAssets(), "font.ttf");
+        return face;
+    }
+
     TextView text(LinearLayout to, String t, int size) {
         TextView v = new TextView(this);
-        v.setText(t); v.setTextSize(size); v.setTextColor(Color.WHITE); v.setPadding(0, 12, 0, 8);
+        v.setText(t); v.setTypeface(font()); v.setTextSize(size); v.setTextColor(Color.WHITE); v.setPadding(0, 12, 0, 8);
         to.addView(v);
         return v;
     }
     Button button(LinearLayout to, String t, View.OnClickListener l) {
         Button b = new Button(this);
-        b.setText(t); b.setOnClickListener(l); b.setTextColor(Color.WHITE);
+        b.setText(t); b.setTypeface(font()); b.setOnClickListener(l); b.setTextColor(Color.WHITE);
         b.setBackground(box(0xFF1E6BFF));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(0, 8, 0, 8);
@@ -230,7 +252,16 @@ public class MainActivity extends Activity {
         if (result != RESULT_OK || data == null) return;
         if (code == SAVE_LOG) {
             try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
-                java.nio.file.Files.copy(new File(getFilesDir(), "motor.log").toPath(), out);
+                out.write("== motor ==\n".getBytes());
+                File log = new File(getFilesDir(), "motor.log");
+                if (log.exists()) java.nio.file.Files.copy(log.toPath(), out);
+                out.write("\n== arquivos ==\n".getBytes());
+                for (File f : getFilesDir().listFiles())
+                    out.write((f.getName() + " " + f.length() + "\n").getBytes());
+                out.write("== logcat ==\n".getBytes());
+                InputStream cat = new ProcessBuilder("logcat", "-d", "-t", "1500").redirectErrorStream(true).start().getInputStream();
+                byte[] buf = new byte[8192];
+                for (int n; (n = cat.read(buf)) > 0; ) out.write(buf, 0, n);
                 toast("Log salvo");
             } catch (Exception e) { toast("Sem log: " + e.getMessage()); }
             return;

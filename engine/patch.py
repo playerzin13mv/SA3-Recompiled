@@ -70,3 +70,12 @@ edit(SDL, 'int main(int argc, char **argv)\n{\n', '''int main(int argc, char **a
     }
 #endif
 ''')
+
+# marcos no log, para achar onde o motor para
+def mark(before, text):
+    edit(SDL, before, 'printf("[APP] ' + text + '\\n"); fflush(stdout);\n    ' + before)
+mark('SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "1");', 'iniciando SDL')
+mark('SDL_SetRenderDrawColor(sdlRenderer, 0, 0, 0, 255);', 'renderizador criado')
+mark('Boot_RunEntry();', 'iniciando o jogo')
+edit(SDL, 'SDL_SetHint(SDL_HINT_RENDER_DRIVER, "metal");', 'SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengles2");')
+edit(SDL, 'if (chdir(SDL_AndroidGetInternalStoragePath()) == 0) {', 'SDL_Log("[APP] main");\n    if (chdir(SDL_AndroidGetInternalStoragePath()) == 0) {')
