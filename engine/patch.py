@@ -37,3 +37,24 @@ static inline uint64_t clock_gettime_nsec_np(clockid_t id)
 }
 #endif
 """ + LUA.read_text())
+
+SDL = 'src/platform/pret_sdl/sdl2.c'
+ext = 'extern int proc_pid_rusage(int pid, int flavor, rusage_info_t *buffer);'
+edit(SDL, ext, '#ifndef __ANDROID__\n' + ext + '\n#endif')
+# relatorio de memoria so existe no macOS
+edit(SDL, 'static void Limits_ReportMemory(const char *when)\n{\n', '''static void Limits_ReportMemory(const char *when)
+{
+#ifdef __ANDROID__
+    (void)when;
+#else
+''')
+t = pathlib.Path(SDL).read_text()
+i = t.index('static void Limits_ReportMemory')
+j = t.index('\n}\n', i)
+pathlib.Path(SDL).write_text(t[:j] + '\n#endif' + t[j:])
+edit('src/malloc_ewram.c', '#include <malloc/malloc.h>', '''#ifdef __ANDROID__
+#include <malloc.h>
+#define malloc_size(p) malloc_usable_size(p)
+#else
+#include <malloc/malloc.h>
+#endif''')
