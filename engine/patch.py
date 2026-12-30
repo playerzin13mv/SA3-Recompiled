@@ -120,3 +120,12 @@ e.write_text('#include <pthread.h>\n#include <stdio.h>\n' + e.read_text())
 done = '{ FILE *pf = fopen("progress.txt", "w"); if (pf) { fputs("100\\nPronto\\n", pf); fclose(pf); } }\n    '
 for before in ['printf("[APP] iniciando SDL', 'BootRomScreen_Init(&bootScr);']:
     edit(SDL, before, done + before)
+
+# o quadro por software so era usado no modo headless
+edit(SDL, 'if (!headless) {\n        VDrawGpu();', 'if (GpuMode()) {\n        VDrawGpu();')
+edit(EXT, 'FILE *f = fopen("progress.tmp", "w");', 'printf("[APP] progresso %d %s\\n", pct, text); fflush(stdout);\n    FILE *f = fopen("progress.tmp", "w");')
+for pt, en in [('Convertendo audios', 'Converting audio'), ('Extraindo cenarios', 'Extracting backgrounds'),
+               ('Extraindo fases', 'Extracting stages'), ('Extraindo graficos', 'Extracting graphics'),
+               ('Extraindo tabelas e sprites', 'Extracting tables and sprites')]:
+    f = pathlib.Path(EXT); f.write_text(f.read_text().replace(pt, en))
+f = pathlib.Path(SDL); f.write_text(f.read_text().replace('100\\nPronto\\n', '100\\nDone\\n'))

@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
         root.setPadding(48, 32, 48, 32);
         LinearLayout tabs = column(LinearLayout.VERTICAL);
         tabs.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        String[] names = {"Jogar", "Mods", "Online"};
+        String[] names = {"Play", "Mods", "Online"};
         int[] icons = {R.drawable.ic_play, R.drawable.ic_mods, R.drawable.ic_online};
         for (int i = 0; i < names.length; i++) {
             final int n = i;
@@ -113,17 +113,17 @@ public class MainActivity extends Activity {
         title.setTypeface(font());
         title.setShadowLayer(12, 4, 4, 0xFF000000);
         page.addView(head);
-        text(page, "Sonic Advance 3 no Android", 16).setTextColor(0xFF9DBBFF);
-        TextView status = text(page, rom().exists() ? "✔  ROM pronta" : "✖  Nenhuma ROM selecionada", 16);
+        text(page, "Sonic Advance 3 on Android", 16).setTextColor(0xFF9DBBFF);
+        TextView status = text(page, rom().exists() ? "✔  ROM ready" : "✖  No ROM selected", 16);
         status.setBackground(box(rom().exists() ? 0x5522C55E : 0x55EF4444));
         status.setPadding(32, 24, 32, 24);
-        Button go = button(page, "JOGAR", v -> play());
+        Button go = button(page, "PLAY", v -> play());
         go.setTextSize(24);
         go.setBackground(box(0xFFE0A100));
         LinearLayout row = column(LinearLayout.HORIZONTAL);
         page.addView(row);
-        half(button(row, "Selecionar ROM", v -> pick(PICK_ROM)));
-        half(button(row, "Salvar log", v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+        half(button(row, "Select ROM", v -> pick(PICK_ROM)));
+        half(button(row, "Save log", v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "motor.txt"), SAVE_LOG)));
     }
     void half(Button b) {
@@ -139,9 +139,9 @@ public class MainActivity extends Activity {
         ghost.setChecked(prefs.getBoolean("ghost", false));
         ghost.setOnCheckedChangeListener((x, on) -> prefs.edit().putBoolean("ghost", on).apply());
         page.addView(ghost);
-        field("Seu nome", "name");
-        field("Servidor (endereço:porta)", "server");
-        field("Sala", "room");
+        field("Your name", "name");
+        field("Server (address:port)", "server");
+        field("Room", "room");
     }
 
     // Ordem = prioridade: o de cima vence.
@@ -171,11 +171,11 @@ public class MainActivity extends Activity {
             if (!on.contains(m.getName())) off.add(m.getName());
         Collections.sort(off);
         LinearLayout cols = column(LinearLayout.HORIZONTAL);
-        modColumn(cols, "★ MODS ATIVOS ★", on, true);
-        modColumn(cols, "★ MODS INATIVOS ★", off, false);
+        modColumn(cols, "★ ACTIVE MODS ★", on, true);
+        modColumn(cols, "★ INACTIVE MODS ★", off, false);
         page.addView(cols, new LinearLayout.LayoutParams(-1, 0, 1));
-        text(page, "Segure e arraste. O de cima tem prioridade.", 12);
-        button(page, "Importar mod (.zip)", v -> pick(PICK_MOD));
+        text(page, "Long-press and drag. Higher mods have priority.", 12);
+        button(page, "Import mod (.zip)", v -> pick(PICK_MOD));
     }
 
     void modColumn(LinearLayout cols, String title, ArrayList<String> names, boolean on) {
@@ -183,7 +183,7 @@ public class MainActivity extends Activity {
         c.setPadding(16, 8, 16, 8);
         c.setBackground(box(on ? 0xFF16336E : 0xFF1B2C55));
         text(c, title, 18);
-        if (names.isEmpty()) text(c, "- Nenhum -", 14);
+        if (names.isEmpty()) text(c, "- None -", 14);
         for (String n : names) {
             TextView row = text(c, n, 16);
             row.setPadding(24, 24, 24, 24);
@@ -262,15 +262,15 @@ public class MainActivity extends Activity {
                 InputStream cat = new ProcessBuilder("logcat", "-d", "-t", "1500").redirectErrorStream(true).start().getInputStream();
                 byte[] buf = new byte[8192];
                 for (int n; (n = cat.read(buf)) > 0; ) out.write(buf, 0, n);
-                toast("Log salvo");
-            } catch (Exception e) { toast("Sem log: " + e.getMessage()); }
+                toast("Log saved");
+            } catch (Exception e) { toast("No log: " + e.getMessage()); }
             return;
         }
         try (InputStream in = new BufferedInputStream(getContentResolver().openInputStream(data.getData()))) {
             if (code == PICK_ROM) importRom(in); else importMod(in);
-            toast("Importado!");
+            toast("Imported!");
         } catch (Exception e) {
-            toast("Erro: " + e.getMessage());
+            toast("Error: " + e.getMessage());
         }
         draw();
     }
@@ -283,7 +283,7 @@ public class MainActivity extends Activity {
             ZipInputStream z = new ZipInputStream(in);
             ZipEntry e;
             while ((e = z.getNextEntry()) != null && !e.getName().toLowerCase().endsWith(".gba")) {}
-            if (e == null) throw new IOException("não há .gba no zip");
+            if (e == null) throw new IOException("no .gba in the zip");
             in = z;
         }
         File tmp = new File(getFilesDir(), "rom.tmp");
@@ -293,7 +293,7 @@ public class MainActivity extends Activity {
             long total = 0;
             for (int n; (n = in.read(buf)) > 0; ) {
                 total += n;
-                if (total > 32L << 20) throw new IOException("arquivo grande demais");
+                if (total > 32L << 20) throw new IOException("file is too large");
                 md.update(buf, 0, n);
                 out.write(buf, 0, n);
             }
@@ -302,9 +302,9 @@ public class MainActivity extends Activity {
         for (byte x : md.digest()) h.append(String.format("%02x", x));
         if (!h.toString().equals(SHA1)) {
             tmp.delete();
-            throw new IOException("ROM errada: use Sonic Advance 3 (Europe)");
+            throw new IOException("Wrong ROM: use Sonic Advance 3 (Europe)");
         }
-        if (!tmp.renameTo(rom())) throw new IOException("não foi possível salvar");
+        if (!tmp.renameTo(rom())) throw new IOException("could not save the file");
     }
 
     // Zip do mod: NomeDoMod/arquivos...
@@ -316,24 +316,24 @@ public class MainActivity extends Activity {
         for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
             if (e.isDirectory() || !e.getName().contains("/")) continue;
             File f = new File(mods(), e.getName());
-            if (!f.getCanonicalPath().startsWith(base)) throw new IOException("zip inseguro");
+            if (!f.getCanonicalPath().startsWith(base)) throw new IOException("unsafe zip");
             f.getParentFile().mkdirs();
             try (OutputStream out = new FileOutputStream(f)) {
                 for (int n; (n = z.read(buf)) > 0; ) out.write(buf, 0, n);
             }
             count++;
         }
-        if (count == 0) throw new IOException("o zip precisa ter uma pasta com os arquivos do mod");
+        if (count == 0) throw new IOException("the zip needs a folder containing the mod files");
     }
 
     void play() {
-        if (!rom().exists()) { toast("Selecione a ROM primeiro"); return; }
+        if (!rom().exists()) { toast("Select the ROM first"); return; }
         try (PrintWriter w = new PrintWriter(new File(getFilesDir(), "config.ini"), "UTF-8")) {
             w.println("ghost_sync=" + prefs.getBoolean("ghost", false));
             for (String k : new String[]{"name", "server", "room"})
                 w.println(k + "=" + prefs.getString(k, ""));
             for (String m : active()) w.println("mod=" + m);
-        } catch (IOException e) { toast("Erro: " + e.getMessage()); return; }
+        } catch (IOException e) { toast("Error: " + e.getMessage()); return; }
         startActivity(new Intent(this, GameActivity.class));
     }
 

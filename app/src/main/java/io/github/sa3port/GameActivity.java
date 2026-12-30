@@ -44,9 +44,19 @@ public class GameActivity extends SDLActivity {
         text.setTextSize(18);
         text.setGravity(Gravity.CENTER);
         text.setTypeface(Typeface.createFromAsset(getAssets(), "font.ttf"));
-        text.setText("Preparando...  0%\nNa primeira vez pode demorar. Deixe o jogo aberto.");
+        text.setTypeface(Typeface.DEFAULT_BOLD); // a fonte do jogo nao tem o simbolo %
+        text.setPadding(0, 24, 0, 0);
+        text.setText("Preparing...  0%");
+        TextView note = new TextView(this);
+        note.setTextColor(0xFF9DBBFF);
+        note.setTextSize(14);
+        note.setGravity(Gravity.CENTER);
+        note.setTypeface(Typeface.createFromAsset(getAssets(), "font.ttf"));
+        note.setText("The first launch can take a while. Keep the game open.");
+        note.setPadding(0, 120, 0, 0);
         box.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         box.addView(text);
+        box.addView(note);
         addContentView(box, new ViewGroup.LayoutParams(-1, -1));
         final Handler h = new Handler(Looper.getMainLooper());
         h.post(new Runnable() {

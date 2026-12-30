@@ -2,7 +2,7 @@
 
 An unofficial, work-in-progress Android port of *Sonic Advance 3*.
 
-> **Current status: not playable yet.** The APK contains only the launcher. The game engine is still being brought to Android.
+> **Current status: experimental.** The engine is included in the APK, but the game is still being brought up and has no touch controls.
 
 ## Features
 | Feature | Status |
@@ -10,7 +10,7 @@ An unofficial, work-in-progress Android port of *Sonic Advance 3*.
 | Landscape launcher (Play, Mods, Multiplayer tabs) | Available |
 | ROM import with checksum verification | Available |
 | Mod import, drag-and-drop enable and ordering | Interface only |
-| Game engine on Android | In progress |
+| Game engine on Android | Experimental |
 | Touch controls | Planned |
 | Ghost Sync (see other players as ghosts, no collision) | Planned (settings screen only) |
 
@@ -33,13 +33,13 @@ The file name does not matter. The USA and Japanese versions are rejected.
 ## Install and run
 1. Download `SA3-Recompiled-vX.Y.apk` from **Releases**.
 2. Allow installation from your browser or file manager, then install.
-3. Open the app, go to **JOGAR** (Play) and choose **Selecionar ROM** (Select ROM).
-4. Pressing **JOGAR** currently only saves your settings.
+3. Open the app, go to **Play** and choose **Select ROM**.
+4. Press **PLAY**. The first launch extracts data from the ROM and can take a while.
 
-The launcher interface is in Portuguese. If Android refuses to install an update, uninstall the old version first (this deletes the imported ROM and mods).
+If Android refuses to install an update, uninstall the old version first (this deletes the imported ROM and mods).
 
 ## Mods
-In the **MODS** tab, tap **Importar mod (.zip)**. The zip must contain a folder with the mod files. Long-press a mod and drag it between the inactive and active columns. Higher entries have priority.
+In the **Mods** tab, tap **Import mod (.zip)**. The zip must contain a folder with the mod files. Long-press a mod and drag it between the inactive and active columns. Higher entries have priority.
 
 The engine this port is based on has its own Lua mod format (`mod.json` plus `main.lua`). Support for it in the launcher is still to be done.
 
