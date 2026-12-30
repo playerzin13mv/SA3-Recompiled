@@ -79,3 +79,44 @@ mark('SDL_SetRenderDrawColor(sdlRenderer, 0, 0, 0, 255);', 'renderizador criado'
 mark('Boot_RunEntry();', 'iniciando o jogo')
 edit(SDL, 'SDL_SetHint(SDL_HINT_RENDER_DRIVER, "metal");', 'SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengles2");')
 edit(SDL, 'if (chdir(SDL_AndroidGetInternalStoragePath()) == 0) {', 'SDL_Log("[APP] main");\n    if (chdir(SDL_AndroidGetInternalStoragePath()) == 0) {')
+
+# progresso da extracao para a tela de carregamento
+EXT = 'src/platform/shared/c_extractor.c'
+def prog(before, pct, text):
+    edit(EXT, before, 'Progress(%d, "%s");\n        %s' % (pct, text, before))
+prog('ok = CExtractorBg_ExtractAll(', 86, 'Extraindo cenarios')
+prog('ok = CExtractorStage_ExtractAll(', 89, 'Extraindo fases')
+prog('ok = CExtractorMisc_ExtractAll(', 92, 'Extraindo graficos')
+prog('ok = CExtractorTables_ExtractAll(', 95, 'Extraindo tabelas e sprites')
+edit(EXT, 'Platform_RunParallel(jobCount, ExtractCueWorker, ctx);', 'sTotal = jobCount; sDone = 0;\n            Progress(0, "Convertendo audios");\n            Platform_RunParallel(jobCount, CountedWorker, ctx);')
+edit(EXT, 'bool32 CExtractor_EnsureVanilla(bool32 forceReextract)\n{', '''static u32 sDone, sTotal;
+static pthread_mutex_t sProgressLock = PTHREAD_MUTEX_INITIALIZER;
+
+static void Progress(int pct, const char *text)
+{
+    FILE *f = fopen("progress.tmp", "w");
+    if (f != NULL) {
+        fprintf(f, "%d\\\\n%s\\\\n", pct, text);
+        fclose(f);
+        rename("progress.tmp", "progress.txt");
+    }
+}
+
+static void CountedWorker(u32 jobIdx, void *user)
+{
+    char text[64];
+    ExtractCueWorker(jobIdx, user);
+    pthread_mutex_lock(&sProgressLock);
+    sDone++;
+    snprintf(text, sizeof(text), "Convertendo audios %u/%u", (unsigned)sDone, (unsigned)sTotal);
+    Progress((int)(sDone * 85 / sTotal), text);
+    pthread_mutex_unlock(&sProgressLock);
+}
+
+bool32 CExtractor_EnsureVanilla(bool32 forceReextract)
+{''')
+e = pathlib.Path(EXT)
+e.write_text('#include <pthread.h>\n#include <stdio.h>\n' + e.read_text())
+done = '{ FILE *pf = fopen("progress.txt", "w"); if (pf) { fputs("100\\nPronto\\n", pf); fclose(pf); } }\n    '
+for before in ['printf("[APP] iniciando SDL', 'BootRomScreen_Init(&bootScr);']:
+    edit(SDL, before, done + before)
