@@ -1,6 +1,7 @@
 package io.github.sa3port;
 
 import android.graphics.Typeface;
+import android.graphics.drawable.*;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -27,47 +28,64 @@ public class GameActivity extends SDLActivity {
     }
 
     // Tela de carregamento: le o progresso que o motor grava
+    private TextView label(int size, int color) {
+        TextView t = new TextView(this);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        t.setGravity(Gravity.CENTER);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
     private void showLoading() {
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        final float d = getResources().getDisplayMetrics().density;
         final LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
         box.setBackgroundColor(0xFF0A1838);
-        box.setPadding(120, 40, 120, 40);
+        box.setPadding(120, 20, 120, 20);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.logo);
         logo.setAdjustViewBounds(true);
-        box.addView(logo, new LinearLayout.LayoutParams((int) (260 * getResources().getDisplayMetrics().density), -2));
-        final ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        final TextView text = new TextView(this);
-        text.setTextColor(0xFFFFFFFF);
-        text.setTextSize(18);
-        text.setGravity(Gravity.CENTER);
-        text.setTypeface(Typeface.createFromAsset(getAssets(), "font.ttf"));
-        text.setTypeface(Typeface.DEFAULT_BOLD); // a fonte do jogo nao tem o simbolo %
-        text.setPadding(0, 24, 0, 0);
-        text.setText("Preparing...  0%");
-        TextView note = new TextView(this);
-        note.setTextColor(0xFF9DBBFF);
-        note.setTextSize(14);
-        note.setGravity(Gravity.CENTER);
-        note.setTypeface(Typeface.createFromAsset(getAssets(), "font.ttf"));
+        box.addView(logo, new LinearLayout.LayoutParams((int) (240 * d), -2));
+        final TextView step = label(18, 0xFFFFFFFF);
+        step.setText("Starting...");
+        step.setPadding(0, (int) (16 * d), 0, (int) (8 * d));
+        box.addView(step);
+
+        // barra grossa: fundo + preenchimento arredondados
+        GradientDrawable back = new GradientDrawable();
+        back.setColor(0xFF27406F);
+        back.setCornerRadius(12 * d);
+        GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{0xFF1E6BFF, 0xFF4FD1FF});
+        fill.setCornerRadius(12 * d);
+        final ClipDrawable clip = new ClipDrawable(fill, Gravity.LEFT, ClipDrawable.HORIZONTAL);
+        View bar = new View(this);
+        bar.setBackground(new LayerDrawable(new Drawable[]{back, clip}));
+        box.addView(bar, new LinearLayout.LayoutParams(-1, (int) (24 * d)));
+
+        final TextView percent = label(22, 0xFFFFC928);
+        percent.setText("0%");
+        box.addView(percent);
+        TextView note = label(13, 0xFF9DBBFF);
         note.setText("The first launch can take a while. Keep the game open.");
-        note.setPadding(0, 120, 0, 0);
-        box.addView(bar, new LinearLayout.LayoutParams(-1, -2));
-        box.addView(text);
+        note.setPadding(0, (int) (28 * d), 0, 0);
         box.addView(note);
         addContentView(box, new ViewGroup.LayoutParams(-1, -1));
+
         final Handler h = new Handler(Looper.getMainLooper());
         h.post(new Runnable() {
             public void run() {
                 try (BufferedReader r = new BufferedReader(new FileReader(new File(getFilesDir(), "progress.txt")))) {
-                    int pct = Integer.parseInt(r.readLine());
-                    bar.setProgress(pct);
-                    text.setText(r.readLine() + "  " + pct + "%");
+                    int pct = Integer.parseInt(r.readLine().trim());
+                    step.setText(r.readLine());
+                    percent.setText(pct + "%");
+                    clip.setLevel(pct * 100);
                     if (pct >= 100) { box.setVisibility(View.GONE); return; }
                 } catch (Exception e) { /* ainda sem progresso */ }
-                h.postDelayed(this, 250);
+                h.postDelayed(this, 200);
             }
         });
     }

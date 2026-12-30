@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <SDL.h>
@@ -49,4 +50,44 @@ void malloc_zone_statistics(void *zone, ZoneStats *stats)
     (void)zone;
     memset(stats, 0, sizeof(*stats));
     stats->size_in_use = mallinfo().uordblks;
+}
+
+/* Diagnostico: grava no log onde o motor travou ou quebrou. */
+#include <dlfcn.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdio.h>
+#include <unistd.h>
+#include <unwind.h>
+static pthread_t sGameThread;
+static _Unwind_Reason_Code frame(struct _Unwind_Context *c, void *arg)
+{
+    int *n = arg;
+    uintptr_t pc = _Unwind_GetIP(c);
+    Dl_info i;
+    if (pc && dladdr((void *)pc, &i))
+        printf("  #%d %s %s lib+0x%lx\n", (*n)++, i.dli_fname, i.dli_sname ? i.dli_sname : "?", (unsigned long)(pc - (uintptr_t)i.dli_fbase));
+    return *n < 30 ? _URC_NO_REASON : _URC_END_OF_STACK;
+}
+static void dump(int sig)
+{
+    int n = 0;
+    printf("[TRACE] sinal %d\n", sig);
+    _Unwind_Backtrace(frame, &n);
+    fflush(stdout);
+    if (sig != SIGUSR2) { signal(sig, SIG_DFL); raise(sig); }
+}
+static void *watch(void *arg)
+{
+    (void)arg;
+    for (int i = 0; i < 2; i++) { sleep(10); pthread_kill(sGameThread, SIGUSR2); }
+    return NULL;
+}
+void Debug_Install(void)
+{
+    pthread_t t;
+    sGameThread = pthread_self();
+    signal(SIGSEGV, dump); signal(SIGBUS, dump); signal(SIGABRT, dump);
+    signal(SIGFPE, dump); signal(SIGILL, dump); signal(SIGUSR2, dump);
+    pthread_create(&t, NULL, watch, NULL);
 }

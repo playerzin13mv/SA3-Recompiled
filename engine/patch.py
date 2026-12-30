@@ -129,3 +129,7 @@ for pt, en in [('Convertendo audios', 'Converting audio'), ('Extraindo cenarios'
                ('Extraindo tabelas e sprites', 'Extracting tables and sprites')]:
     f = pathlib.Path(EXT); f.write_text(f.read_text().replace(pt, en))
 f = pathlib.Path(SDL); f.write_text(f.read_text().replace('100\\nPronto\\n', '100\\nDone\\n'))
+
+edit(SDL, 'setvbuf(stdout, NULL, _IOLBF, 0);', 'setvbuf(stdout, NULL, _IOLBF, 0);\n        { extern void Debug_Install(void); Debug_Install(); }')
+edit(SDL, 'memset(gameImage, 0, worldPixels * sizeof(uint16_t));\n    DrawFrame(gameImage);\n    if (sHasSeparateBg)',
+     'printf("[APP] VDraw inicio\\n");\n    memset(gameImage, 0, worldPixels * sizeof(uint16_t));\n    DrawFrame(gameImage);\n    printf("[APP] VDraw quadro pronto\\n");\n    if (sHasSeparateBg)')
