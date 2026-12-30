@@ -21,6 +21,18 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
+      - name: Chave de assinatura
+        run: |
+          test -n "$KEY" || { echo "Falta o secret KEYSTORE_B64"; exit 1; }
+          echo "$KEY" | base64 -d > app/debug.keystore
+        env:
+          KEY: ${{ secrets.KEYSTORE_B64 }}
+      - name: Chave de assinatura
+        run: |
+          test -n "$KEY" || { echo "Falta o secret KEYSTORE"; exit 1; }
+          echo "$KEY" | base64 -d > app/debug.keystore
+        env:
+          KEY: ${{ secrets.KEYSTORE }}
       - run: gradle assembleDebug
       - run: gh release create "build-${{ github.run_number }}-${{ github.run_attempt }}" app/build/outputs/apk/debug/*.apk --target "$GITHUB_SHA" --title "SA3 Recompiled (build ${{ github.run_number }})" --notes "APK de teste"
         env:
