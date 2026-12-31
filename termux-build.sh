@@ -2,7 +2,7 @@
 # Recompila o motor no Termux e troca a libmain.so dentro do ultimo APK do Releases.
 set -eo pipefail
 REPO="$HOME/sa3-launcher"; W="$HOME/sa3-build"; P="$W/prefix"
-pkg install -y clang make cmake git python zip unzip aapt aapt2 apksigner d8 openjdk-17
+pkg install -y clang make cmake git python zip unzip curl aapt aapt2 apksigner d8 openjdk-17
 mkdir -p "$W/apk" "$P" && cd "$W"
 
 echo "== APK base =="
@@ -28,6 +28,10 @@ get https://github.com/xiph/vorbis v1.3.7 vorbis
 }
 
 echo "== Motor =="
+LIB="$W/new/lib/arm64-v8a/libmain.so"
+if [ "$LIB" -nt "$REPO/engine/patch.py" ] && [ "$LIB" -nt "$REPO/engine/render_stub.c" ]; then
+  echo "Motor ja compilado, pulando."
+else
 rm -rf sa3mac obj && git clone -q --depth 1 https://github.com/SFRMacPorts/sa3mac
 mkdir obj && cd sa3mac
 (cd tools/preproc && clang++ -I ext/gbagfx -std=c++11 -O2 -w asm_file.cpp c_file.cpp charmap.cpp preproc.cpp string_parser.cpp utf8.cpp ext/gbagfx/jasc_pal.cpp -o preproc)
@@ -49,9 +53,16 @@ mkdir -p new/lib/arm64-v8a
 clang -shared -o new/lib/arm64-v8a/libmain.so obj/*.o base/lib/arm64-v8a/libSDL2.so \
   "$P"/lib/libvorbisenc.a "$P"/lib/libvorbis.a "$P"/lib/libogg.a "$P"/lib/libpng16.a \
   /system/lib64/libz.so -lm -llog -Wl,--no-undefined
+fi
+cd "$W"
 
 echo "== App (Java e visual) =="
-M="$REPO/app/src/main"; JAR="$PREFIX/share/aapt/android.jar"
+M="$REPO/app/src/main"; JAR="$W/android.jar"
+if [ ! -f "$JAR" ]; then
+  echo "Baixando o android.jar oficial (63 MB)..."
+  curl -L --fail -o platform.zip https://dl.google.com/android/repository/platform-34-ext7_r03.zip
+  unzip -p platform.zip '*/android.jar' > jar.tmp && mv jar.tmp "$JAR" && rm platform.zip
+fi
 rm -rf app && mkdir -p app/gen app/classes app/dex app/root/lib/arm64-v8a
 sed 's/<manifest /<manifest package="io.github.sa3port" /' "$M/AndroidManifest.xml" > app/AndroidManifest.xml
 aapt2 compile --dir "$M/res" -o app/res.zip
