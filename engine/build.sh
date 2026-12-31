@@ -35,4 +35,5 @@ for f in ext/lua/src/*.c ext/stb/sa3_vorbis.c; do
   "$CC" $FLAGS -std=gnu99 -iquote ext/lua/src -c "$f" -o "obj/$((n+=1)).o"
 done
 "$CC" -shared -o libmain.so obj/*.o -L"$P/lib" -lSDL2 -lvorbisenc -lvorbis -logg -lpng16 -lz -lm -llog -Wl,--no-undefined
+"$TC/llvm-nm" -n --defined-only libmain.so > symbols.txt
 ls -lh libmain.so

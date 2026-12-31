@@ -80,14 +80,21 @@ static void dump(int sig)
 static void *watch(void *arg)
 {
     (void)arg;
-    for (int i = 0; i < 2; i++) { sleep(10); pthread_kill(sGameThread, SIGUSR2); }
+    for (int i = 0; i < 12; i++) { sleep(10); pthread_kill(sGameThread, SIGUSR2); }
     return NULL;
 }
 void Debug_Install(void)
 {
     pthread_t t;
     sGameThread = pthread_self();
-    signal(SIGSEGV, dump); signal(SIGBUS, dump); signal(SIGABRT, dump);
-    signal(SIGFPE, dump); signal(SIGILL, dump); signal(SIGUSR2, dump);
+    /* pilha separada: assim um estouro de pilha tambem aparece no log */
+    static char alt[65536];
+    stack_t ss = { .ss_sp = alt, .ss_size = sizeof(alt) };
+    sigaltstack(&ss, NULL);
+    struct sigaction sa = { 0 };
+    sa.sa_handler = dump;
+    sa.sa_flags = SA_ONSTACK;
+    int sigs[] = { SIGSEGV, SIGBUS, SIGABRT, SIGFPE, SIGILL, SIGUSR2 };
+    for (int k = 0; k < 6; k++) sigaction(sigs[k], &sa, NULL);
     pthread_create(&t, NULL, watch, NULL);
 }
