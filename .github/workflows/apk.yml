@@ -23,12 +23,6 @@ jobs:
         with: { gradle-version: '8.9' }
       - name: Chave de assinatura
         run: |
-          test -n "$KEY" || { echo "Falta o secret KEYSTORE_B64"; exit 1; }
-          echo "$KEY" | base64 -d > app/debug.keystore
-        env:
-          KEY: ${{ secrets.KEYSTORE_B64 }}
-      - name: Chave de assinatura
-        run: |
           test -n "$KEY" || { echo "Falta o secret KEYSTORE"; exit 1; }
           echo "$KEY" | base64 -d > app/debug.keystore
         env:
