@@ -20,7 +20,7 @@ make -C tools/preproc
 python3 "$HERE/patch.py"
 cp "$HERE/render_stub.c" src/platform/pret_sdl/render_stub.c
 INC="-iquote include -iquote ext/lua/src -I$P/include -I$P/include/SDL2"
-FLAGS="-O2 -fPIC -fwrapv -w -DLUA_USE_C89 -DDEBUG=0"
+FLAGS="-O2 -fPIC -fwrapv -fsigned-char -w -DLUA_USE_C89 -DDEBUG=0"
 mkdir -p obj
 n=0; fail=""
 for f in $(find src -name '*.c'); do

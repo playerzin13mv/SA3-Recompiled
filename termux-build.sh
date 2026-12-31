@@ -38,7 +38,7 @@ mkdir obj && cd sa3mac
 python3 "$REPO/engine/patch.py"
 cp "$REPO/engine/render_stub.c" src/platform/pret_sdl/render_stub.c
 INC="-iquote include -iquote ext/lua/src -I$P/include -I$P/include/SDL2"
-FLAGS="-O2 -fPIC -fwrapv -w -DLUA_USE_C89 -DDEBUG=0"
+FLAGS="-O2 -fPIC -fwrapv -fsigned-char -w -DLUA_USE_C89 -DDEBUG=0"
 n=0
 for f in $(find src -name '*.c'); do
   o="$W/obj/$((n+=1))"; echo "[$n] $f"
