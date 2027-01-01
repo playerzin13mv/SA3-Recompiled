@@ -136,3 +136,20 @@ edit(SDL, 'memset(gameImage, 0, worldPixels * sizeof(uint16_t));\n    DrawFrame(
 
 # o progresso era gravado com "\n" literal, e o app nao conseguia ler
 edit(EXT, r'"%d\\n%s\\n", pct, text', r'"%d\n%s\n", pct, text')
+
+# barra de progresso enquanto os dados extraidos sao carregados
+for pct, name, label in [(10, 'Palette', 'palettes'), (20, 'Tilemap', 'maps'), (35, 'StageContent', 'stages'),
+                         (45, 'Misc', 'graphics'), (55, 'Tables', 'tables'), (65, 'Color', 'colors'), (75, 'Sprite', 'sprites')]:
+    call = 'if (!%sStore_Init()) {' % name
+    edit(SDL, call, '{ extern void Loading_Progress(int, const char *); Loading_Progress(%d, "Loading %s"); }\n    %s' % (pct, label, call))
+
+# thread com pilha de 32 MB
+edit(SDL, 'int main(int argc, char **argv)\n{\n', '''static int GameMain(int argc, char **argv);
+int main(int argc, char **argv)
+{
+    extern int Game_RunOnBigStack(int (*)(int, char **), int, char **);
+    return Game_RunOnBigStack(GameMain, argc, argv);
+}
+static int GameMain(int argc, char **argv)
+{
+''')

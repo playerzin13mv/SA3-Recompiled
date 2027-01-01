@@ -98,3 +98,25 @@ void Debug_Install(void)
     for (int k = 0; k < 6; k++) sigaction(sigs[k], &sa, NULL);
     pthread_create(&t, NULL, watch, NULL);
 }
+
+/* O jogo roda numa thread com pilha grande: a thread do SDL no Android e pequena demais. */
+static int (*sEntry)(int, char **);
+static int sArgc, sResult;
+static char **sArgv;
+static void *big(void *arg) { (void)arg; sResult = sEntry(sArgc, sArgv); return NULL; }
+int Game_RunOnBigStack(int (*fn)(int, char **), int argc, char **argv)
+{
+    pthread_attr_t a;
+    pthread_t t;
+    sEntry = fn; sArgc = argc; sArgv = argv;
+    pthread_attr_init(&a);
+    pthread_attr_setstacksize(&a, 32 * 1024 * 1024);
+    if (pthread_create(&t, &a, big, NULL) != 0) return fn(argc, argv);
+    pthread_join(t, NULL);
+    return sResult;
+}
+void Loading_Progress(int pct, const char *text)
+{
+    FILE *f = fopen("progress.tmp", "w");
+    if (f) { fprintf(f, "%d\n%s\n", pct, text); fclose(f); rename("progress.tmp", "progress.txt"); }
+}
