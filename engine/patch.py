@@ -153,3 +153,6 @@ int main(int argc, char **argv)
 static int GameMain(int argc, char **argv)
 {
 ''')
+
+# a imagem desenhada por CPU so era copiada para a tela no modo headless
+edit(SDL, 'if (headless) {\n            SDL_RenderCopy(sdlRenderer, sdlTexture,', 'if (!GpuMode()) {\n            SDL_RenderCopy(sdlRenderer, sdlTexture,')
