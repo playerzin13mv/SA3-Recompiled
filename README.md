@@ -4,6 +4,15 @@ An unofficial, work-in-progress Android port of *Sonic Advance 3*.
 
 > **Current status: experimental.** The engine is included in the APK, but the game is still being brought up and has no touch controls.
 
+## Screenshots
+Captured from the Linux build.
+
+| | |
+|---|---|
+| ![title](docs/screenshots/title.png) | ![character-select](docs/screenshots/character-select.png) |
+| ![intro](docs/screenshots/intro.png) | ![menu](docs/screenshots/menu.png) |
+| ![route99](docs/screenshots/route99.png) | ![hub](docs/screenshots/hub.png) |
+
 ## Features
 | Feature | Status |
 |---|---|
