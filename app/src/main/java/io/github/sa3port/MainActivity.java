@@ -34,9 +34,6 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
         if (b != null) tab = b.getInt("tab");
-        if (!prefs.getBoolean("seeded", false)) {
-            try { seed("mods"); prefs.edit().putBoolean("seeded", true).apply(); } catch (IOException e) { toast(e.getMessage()); }
-        }
         draw();
     }
 
@@ -46,7 +43,7 @@ public class MainActivity extends Activity {
     }
 
     File rom() { return new File(getFilesDir(), "baserom_sa3.gba"); }
-    File mods() { File d = new File(getFilesDir(), "mods"); d.mkdirs(); return d; }
+    File mods() { return GameFolder.dir(this, "mods"); }
 
     GradientDrawable box(int color) {
         GradientDrawable g = new GradientDrawable();
@@ -68,6 +65,36 @@ public class MainActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
         if (focus) immersive(getWindow());
+    }
+
+    // ao voltar (inclusive da tela de permissao): prepara a pasta do jogo
+    @Override protected void onResume() {
+        super.onResume();
+        String key = "seeded:" + mods().getPath();
+        if (!prefs.getBoolean(key, false)) {
+            try {
+                if (GameFolder.allowed(this)) GameFolder.copy(new File(getFilesDir(), "mods"), mods(), "");
+                seed("mods");
+                prefs.edit().putBoolean(key, true).apply();
+            } catch (IOException e) { toast(e.getMessage()); }
+        }
+        draw();
+    }
+
+    void exportSprites() {
+        File from = new File(getFilesDir(), "vanilla/sprites/sonic");
+        if (!GameFolder.allowed(this)) { GameFolder.ask(this); return; }
+        if (!from.isDirectory()) { toast("Press PLAY once first"); return; }
+        File mod = new File(GameFolder.dir(this, "templates"), "my_sonic");
+        try {
+            GameFolder.copy(from, new File(mod, "sprites/sonic"), ".png");
+            File json = new File(mod, "mod.json");
+            if (!json.exists()) try (PrintWriter w = new PrintWriter(json, "UTF-8")) {
+                w.print("{\"id\":\"my_sonic\",\"name\":\"My Sonic\",\"version\":\"1.0\",\"api_version\":2}");
+            }
+            new File(mod, "main.lua").createNewFile();
+            toast("Exported to SA3Recompiled/templates/my_sonic");
+        } catch (IOException e) { toast("Error: " + e.getMessage()); }
     }
 
     void draw() {
@@ -128,11 +155,34 @@ public class MainActivity extends Activity {
         Button go = button(page, "PLAY", v -> play());
         go.setTextSize(24);
         go.setBackground(box(0xFFE0A100));
+        if (!GameFolder.allowed(this)) button(page, "Allow storage access (game folder)", v -> GameFolder.ask(this));
+        button(page, "Export Sonic sprites", v -> exportSprites());
         LinearLayout row = column(LinearLayout.HORIZONTAL);
         page.addView(row);
         half(button(row, "Select ROM", v -> pick(PICK_ROM)));
-        half(button(row, "Save log", v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "motor.txt"), SAVE_LOG)));
+        half(button(row, "Save log", v -> {
+            if (!GameFolder.allowed(this)) {
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("text/plain").putExtra(Intent.EXTRA_TITLE, "motor.txt"), SAVE_LOG);
+                return;
+            }
+            try (OutputStream out = new FileOutputStream(new File(GameFolder.dir(this, "logs"), "motor.txt"))) {
+                writeLog(out);
+                toast("Saved to SA3Recompiled/logs/motor.txt");
+            } catch (IOException e) { toast("Error: " + e.getMessage()); }
+        }));
+    }
+    void writeLog(OutputStream out) throws IOException {
+                out.write("== motor ==\n".getBytes());
+                File log = new File(GameFolder.allowed(this) ? GameFolder.dir(this, "logs") : getFilesDir(), "motor.log");
+                if (log.exists()) java.nio.file.Files.copy(log.toPath(), out);
+                out.write("\n== arquivos ==\n".getBytes());
+                for (File f : getFilesDir().listFiles())
+                    out.write((f.getName() + " " + f.length() + "\n").getBytes());
+                out.write("== logcat ==\n".getBytes());
+                InputStream cat = new ProcessBuilder("logcat", "-d", "-t", "1500").redirectErrorStream(true).start().getInputStream();
+                byte[] buf = new byte[8192];
+                for (int n; (n = cat.read(buf)) > 0; ) out.write(buf, 0, n);
     }
     void half(Button b) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
@@ -245,7 +295,7 @@ public class MainActivity extends Activity {
     // copia os mods de exemplo do APK na primeira vez
     void seed(String path) throws IOException {
         String[] children = getAssets().list(path);
-        File out = new File(getFilesDir(), path);
+        File out = new File(mods().getParentFile(), path);
         if (children.length > 0) {
             out.mkdirs();
             for (String c : children) seed(path + "/" + c);
@@ -331,16 +381,7 @@ public class MainActivity extends Activity {
         if (result != RESULT_OK || data == null) return;
         if (code == SAVE_LOG) {
             try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
-                out.write("== motor ==\n".getBytes());
-                File log = new File(getFilesDir(), "motor.log");
-                if (log.exists()) java.nio.file.Files.copy(log.toPath(), out);
-                out.write("\n== arquivos ==\n".getBytes());
-                for (File f : getFilesDir().listFiles())
-                    out.write((f.getName() + " " + f.length() + "\n").getBytes());
-                out.write("== logcat ==\n".getBytes());
-                InputStream cat = new ProcessBuilder("logcat", "-d", "-t", "1500").redirectErrorStream(true).start().getInputStream();
-                byte[] buf = new byte[8192];
-                for (int n; (n = cat.read(buf)) > 0; ) out.write(buf, 0, n);
+                writeLog(out);
                 toast("Log saved");
             } catch (Exception e) { toast("No log: " + e.getMessage()); }
             return;

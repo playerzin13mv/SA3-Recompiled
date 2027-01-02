@@ -159,3 +159,10 @@ edit(SDL, 'if (headless) {\n            SDL_RenderCopy(sdlRenderer, sdlTexture,'
 
 # sem isso o SDL trata o acelerometro do celular como um controle (inclinar = cima/baixo)
 edit(SDL, 'SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "1");', 'SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");\n    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "1");')
+
+# pasta do jogo no armazenamento interno: mods e log (o app informa os caminhos)
+edit('src/platform/shared/mod_loader.c', 'Platform_BuildPrefFilePath(outBuf, outSize, "mods");\n    Platform_EnsureDir(outBuf);',
+     'if (getenv("SA3_MODS_DIR") != NULL) snprintf(outBuf, outSize, "%s", getenv("SA3_MODS_DIR"));\n    else Platform_BuildPrefFilePath(outBuf, outSize, "mods");\n    Platform_EnsureDir(outBuf);')
+LOG = '(getenv("SA3_LOG") ? getenv("SA3_LOG") : "motor.log")'
+edit(SDL, 'freopen("motor.log", "w", stdout);', 'freopen(%s, "w", stdout);' % LOG)
+edit(SDL, 'freopen("motor.log", "a", stderr);', 'freopen(%s, "a", stderr);' % LOG)

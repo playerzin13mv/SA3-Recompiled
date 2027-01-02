@@ -18,6 +18,10 @@ public class GameActivity extends SDLActivity {
     @Override protected void onCreate(Bundle b) {
         try { copy("data"); } catch (IOException e) { throw new RuntimeException(e); }
         new File(getFilesDir(), "progress.txt").delete();
+        if (GameFolder.allowed(this)) try {
+            android.system.Os.setenv("SA3_MODS_DIR", GameFolder.dir(this, "mods").getPath(), true);
+            android.system.Os.setenv("SA3_LOG", new File(GameFolder.dir(this, "logs"), "motor.log").getPath(), true);
+        } catch (android.system.ErrnoException e) { throw new RuntimeException(e); }
         super.onCreate(b);
         touch = new TouchControls(this);
         addContentView(touch, new ViewGroup.LayoutParams(-1, -1));
