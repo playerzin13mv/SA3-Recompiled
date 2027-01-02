@@ -110,6 +110,7 @@ public class MainActivity extends Activity {
             final int n = i;
             Button b = button(tabs, names[i], v -> {
                 if (tab == n) return;
+                ordering = holding = false;
                 tab = n; draw();
                 page.setAlpha(0); page.setTranslationX(120);
                 page.animate().alpha(1).translationX(0).setDuration(250);
@@ -203,6 +204,9 @@ public class MainActivity extends Activity {
     }
 
     // Mods instalados: id -> nome (pasta ou .zip com mod.json, o formato do motor)
+    final java.util.HashMap<String, File> files = new java.util.HashMap<>();
+    final java.util.HashMap<String, JSONObject> details = new java.util.HashMap<>();
+
     LinkedHashMap<String, String> installed() {
         LinkedHashMap<String, String> m = new LinkedHashMap<>();
         File[] list = mods().listFiles();
@@ -214,6 +218,8 @@ public class MainActivity extends Activity {
                 if (j == null) continue;
                 String id = j.optString("id", f.getName().replaceAll("\\.zip$", ""));
                 m.put(id, j.optString("name", id));
+                files.put(id, f);
+                details.put(id, j);
             } catch (Exception e) { /* mod.json invalido */ }
         }
         return m;
@@ -281,15 +287,173 @@ public class MainActivity extends Activity {
         page.post(this::draw);
     }
 
+    boolean ordering, holding;
+    int col, row;
+    LinearLayout lists;
+    View popup;
+
+    int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+
+    ArrayList<String> column(boolean on) {
+        ArrayList<String> a = active();
+        if (on) return a;
+        ArrayList<String> off = new ArrayList<>();
+        for (String id : installed().keySet()) if (!a.contains(id)) off.add(id);
+        return off;
+    }
+
     void drawMods() {
-        ArrayList<String> on = active(), off = new ArrayList<>();
-        for (String id : installed().keySet()) if (!on.contains(id)) off.add(id);
-        LinearLayout cols = column(LinearLayout.HORIZONTAL);
-        modColumn(cols, "ACTIVE MODS", on, true);
-        modColumn(cols, "INACTIVE MODS", off, false);
-        page.addView(cols, new LinearLayout.LayoutParams(-1, 0, 1));
-        text(page, "Long-press and drag. Mods load from top to bottom.", 12);
-        button(page, "Import mod (.zip)", v -> pick(PICK_MOD));
+        lists = column(LinearLayout.HORIZONTAL);
+        page.addView(lists, new LinearLayout.LayoutParams(-1, 0, 1));
+        fill();
+        LinearLayout bar = column(LinearLayout.HORIZONTAL);
+        bar.setGravity(android.view.Gravity.CENTER);
+        page.addView(bar);
+        if (!ordering) {
+            small(bar, "Change order", v -> { ordering = true; col = 0; row = 0; draw(); });
+            small(bar, "Import mod (.zip)", v -> pick(PICK_MOD));
+            return;
+        }
+        small(bar, "\u25C0", v -> step(-1, 0));
+        small(bar, "\u25B2", v -> step(0, -1));
+        small(bar, "\u25BC", v -> step(0, 1));
+        small(bar, "\u25B6", v -> step(1, 0));
+        Button hold = small(bar, "HOLD TO MOVE", v -> {});
+        hold.setOnTouchListener((v, e) -> {
+            int a = e.getActionMasked();
+            if (a == android.view.MotionEvent.ACTION_DOWN) { holding = true; v.setAlpha(0.6f); }
+            if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) { holding = false; v.setAlpha(1); }
+            return true;
+        });
+        small(bar, "Done", v -> { ordering = holding = false; draw(); });
+    }
+
+    Button small(LinearLayout bar, String t, View.OnClickListener l) {
+        Button b = button(bar, t, l);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.setMargins(dp(4), dp(4), dp(4), 0);
+        b.setLayoutParams(lp);
+        if (t.length() == 1) b.setTypeface(android.graphics.Typeface.DEFAULT); // a fonte do jogo nao tem setas
+        return b;
+    }
+
+    // D-pad: move o cursor; com o botao segurado, move o mod junto
+    void step(int dx, int dy) {
+        ArrayList<String> now = column(col == 0);
+        String id = row < now.size() ? now.get(row) : null;
+        int newCol = Math.max(0, Math.min(1, col + dx));
+        if (holding && id != null) {
+            ArrayList<String> on = active();
+            if (newCol != col) {
+                if (newCol == 0) on.add(Math.min(row, on.size()), id); else on.remove(id);
+                save(on);
+            } else if (col == 0) {
+                int to = Math.max(0, Math.min(on.size() - 1, row + dy));
+                on.remove(id);
+                on.add(to, id);
+                save(on);
+            }
+            col = newCol;
+            row = Math.max(0, column(col == 0).indexOf(id));
+        } else {
+            col = newCol;
+            row = Math.max(0, Math.min(column(col == 0).size() - 1, row + dy));
+        }
+        fill(); // so as listas: o botao segurado continua na tela
+    }
+
+    void fill() {
+        lists.removeAllViews();
+        for (int c = 0; c < 2; c++) {
+            boolean on = c == 0;
+            LinearLayout box = column(LinearLayout.VERTICAL);
+            box.setPadding(dp(8), dp(4), dp(8), dp(4));
+            box.setBackground(box(on ? 0xFF16336E : 0xFF1B2C55));
+            text(box, on ? "ACTIVE MODS" : "INACTIVE MODS", 18);
+            ArrayList<String> ids = column(on);
+            if (ids.isEmpty()) text(box, "- None -", 14);
+            for (int i = 0; i < ids.size(); i++) {
+                final String id = ids.get(i);
+                LinearLayout line = column(LinearLayout.HORIZONTAL);
+                line.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                line.setPadding(0, dp(6), 0, dp(6));
+                line.addView(icon(id), new LinearLayout.LayoutParams(dp(32), dp(32)));
+                TextView name = text(line, "  " + installed().get(id), 16);
+                boolean selected = ordering && c == col && i == row;
+                if (selected) {
+                    name.setTextColor(0xFFFFE000);
+                    line.post(() -> line.requestRectangleOnScreen(new android.graphics.Rect(0, 0, line.getWidth(), line.getHeight())));
+                }
+                if (!ordering) line.setOnClickListener(v -> info(id, on));
+                box.addView(line);
+            }
+            ScrollView sv = new ScrollView(this);
+            sv.setFillViewport(true);
+            sv.addView(box);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
+            lp.setMargins(dp(4), 0, dp(4), 0);
+            lists.addView(sv, lp);
+        }
+    }
+
+    android.widget.ImageView icon(String id) {
+        android.widget.ImageView v = new android.widget.ImageView(this);
+        android.graphics.Bitmap bm = null;
+        try {
+            File f = files.get(id);
+            String name = details.get(id).optString("icon", "icon.png");
+            if (f.isDirectory()) bm = android.graphics.BitmapFactory.decodeFile(new File(f, name).getPath());
+            else try (ZipFile z = new ZipFile(f)) {
+                java.util.Enumeration<? extends ZipEntry> all = z.entries();
+                while (bm == null && all.hasMoreElements()) {
+                    ZipEntry e = all.nextElement();
+                    if (e.getName().equals(name) || e.getName().endsWith("/" + name))
+                        bm = android.graphics.BitmapFactory.decodeStream(z.getInputStream(e));
+                }
+            }
+        } catch (Exception e) { /* sem icone */ }
+        if (bm == null) v.setImageResource(R.drawable.ic_mods); else v.setImageBitmap(bm);
+        return v;
+    }
+
+    // Quadro preto transparente com icone, descricao e o botao de ligar/desligar
+    void info(String id, boolean on) {
+        closeInfo();
+        android.widget.FrameLayout shade = new android.widget.FrameLayout(this);
+        shade.setOnClickListener(v -> closeInfo());
+        LinearLayout card = column(LinearLayout.HORIZONTAL);
+        card.setBackground(box(0xE6000000));
+        card.setPadding(dp(20), dp(20), dp(20), dp(20));
+        card.setClickable(true);
+        card.addView(icon(id), new LinearLayout.LayoutParams(dp(96), dp(96)));
+        LinearLayout side = column(LinearLayout.VERTICAL);
+        side.setPadding(dp(16), 0, 0, 0);
+        text(side, installed().get(id), 22);
+        ScrollView sv = new ScrollView(this);
+        LinearLayout body = column(LinearLayout.VERTICAL);
+        text(body, details.get(id).optString("description", "No description."), 14);
+        sv.addView(body);
+        side.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        button(side, on ? "Deactivate" : "Activate", v -> {
+            closeInfo();
+            move(id, !on, null);
+        });
+        button(side, "Close", v -> closeInfo()).setBackground(box(0x33FFFFFF));
+        card.addView(side, new LinearLayout.LayoutParams(0, -1, 1));
+        shade.addView(card, new android.widget.FrameLayout.LayoutParams(dp(440), dp(270), android.view.Gravity.CENTER));
+        popup = shade;
+        addContentView(shade, new android.view.ViewGroup.LayoutParams(-1, -1));
+    }
+
+    void closeInfo() {
+        if (popup != null) ((android.view.ViewGroup) popup.getParent()).removeView(popup);
+        popup = null;
+    }
+
+    @Override public void onBackPressed() {
+        if (popup != null) closeInfo();
+        else if (ordering) { ordering = holding = false; draw(); }
+        else super.onBackPressed();
     }
 
     // copia os mods de exemplo do APK na primeira vez
@@ -305,37 +469,6 @@ public class MainActivity extends Activity {
             byte[] buf = new byte[4096];
             for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
         }
-    }
-
-    void modColumn(LinearLayout cols, String title, ArrayList<String> names, boolean on) {
-        LinearLayout c = column(LinearLayout.VERTICAL);
-        c.setPadding(16, 8, 16, 8);
-        c.setBackground(box(on ? 0xFF16336E : 0xFF1B2C55));
-        text(c, title, 18);
-        if (names.isEmpty()) text(c, "- None -", 14);
-        for (String n : names) {
-            TextView row = text(c, installed().get(n), 16);
-            row.setPadding(24, 24, 24, 24);
-            row.setOnLongClickListener(v -> v.startDragAndDrop(
-                ClipData.newPlainText("mod", n), new View.DragShadowBuilder(v), n, 0));
-            row.setOnDragListener(drop(on, n));
-        }
-        ScrollView s = new ScrollView(this);
-        s.setFillViewport(true);
-        s.addView(c);
-        s.setOnDragListener(drop(on, null));
-        c.setOnDragListener(drop(on, null));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
-        lp.setMargins(8, 0, 8, 0);
-        cols.addView(s, lp);
-    }
-
-    View.OnDragListener drop(boolean on, String before) {
-        return (v, e) -> {
-            if (e.getAction() == DragEvent.ACTION_DROP && e.getLocalState() instanceof String)
-                move((String) e.getLocalState(), on, before);
-            return true;
-        };
     }
 
     android.graphics.Typeface face;
