@@ -26,9 +26,11 @@ jobs:
         with:
           msystem: MINGW64
           update: true
-          install: git zip python mingw-w64-x86_64-clang mingw-w64-x86_64-gcc mingw-w64-x86_64-pkgconf mingw-w64-x86_64-SDL2 mingw-w64-x86_64-libpng mingw-w64-x86_64-libogg mingw-w64-x86_64-libvorbis mingw-w64-x86_64-github-cli
+          install: git zip python mingw-w64-x86_64-clang mingw-w64-x86_64-gcc mingw-w64-x86_64-pkgconf mingw-w64-x86_64-SDL2 mingw-w64-x86_64-libpng mingw-w64-x86_64-libogg mingw-w64-x86_64-libvorbis
       - run: git clone --depth 1 https://github.com/SFRMacPorts/sa3mac && cd sa3mac && bash ../engine/pc_build.sh "$(cd ../engine && pwd)"
-      - run: (cd sa3mac/dist && zip -qr ../../SA3-Recompiled-windows.zip .) && gh release create "windows-${{ github.run_number }}-${{ github.run_attempt }}" SA3-Recompiled-windows.zip --target "$GITHUB_SHA" --latest=false --notes "Teste Windows"
+      - run: (cd sa3mac/dist && zip -qr ../../SA3-Recompiled-windows.zip .)
+      - shell: bash
+        run: gh release create "windows-${{ github.run_number }}-${{ github.run_attempt }}" SA3-Recompiled-windows.zip --target "$GITHUB_SHA" --latest=false --notes "Teste Windows"
   macos:
     runs-on: macos-latest
     steps:
