@@ -13,8 +13,13 @@ import android.view.DragEvent;
 import android.view.View;
 import android.widget.*;
 import java.io.*;
+import java.util.LinkedHashMap;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.zip.*;
 
@@ -29,6 +34,9 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
         if (b != null) tab = b.getInt("tab");
+        if (!prefs.getBoolean("seeded", false)) {
+            try { seed("mods"); prefs.edit().putBoolean("seeded", true).apply(); } catch (IOException e) { toast(e.getMessage()); }
+        }
         draw();
     }
 
@@ -144,38 +152,109 @@ public class MainActivity extends Activity {
         field("Room", "room");
     }
 
-    // Ordem = prioridade: o de cima vence.
+    // Mods instalados: id -> nome (pasta ou .zip com mod.json, o formato do motor)
+    LinkedHashMap<String, String> installed() {
+        LinkedHashMap<String, String> m = new LinkedHashMap<>();
+        File[] list = mods().listFiles();
+        if (list == null) return m;
+        Arrays.sort(list);
+        for (File f : list) {
+            try {
+                JSONObject j = manifest(f);
+                if (j == null) continue;
+                String id = j.optString("id", f.getName().replaceAll("\\.zip$", ""));
+                m.put(id, j.optString("name", id));
+            } catch (Exception e) { /* mod.json invalido */ }
+        }
+        return m;
+    }
+
+    JSONObject manifest(File f) throws Exception {
+        if (f.isDirectory()) {
+            File j = new File(f, "mod.json");
+            return j.exists() ? new JSONObject(read(new FileInputStream(j))) : null;
+        }
+        if (!f.getName().toLowerCase().endsWith(".zip")) return null;
+        try (ZipFile z = new ZipFile(f)) {
+            java.util.Enumeration<? extends ZipEntry> all = z.entries();
+            while (all.hasMoreElements()) {
+                ZipEntry e = all.nextElement();
+                if (e.getName().matches("([^/]+/)?mod\\.json")) return new JSONObject(read(z.getInputStream(e)));
+            }
+        }
+        return null;
+    }
+
+    String read(InputStream in) throws IOException {
+        try (InputStream i = in; ByteArrayOutputStream o = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[4096];
+            for (int n; (n = i.read(buf)) > 0; ) o.write(buf, 0, n);
+            return o.toString("UTF-8");
+        }
+    }
+
+    // mods_order.json e lido pelo motor: a ordem da lista e a ordem de carga
+    File orderFile() { return new File(getFilesDir(), "mods_order.json"); }
+
     ArrayList<String> active() {
         ArrayList<String> a = new ArrayList<>();
-        for (String n : prefs.getString("active", "").split("\n"))
-            if (!n.isEmpty() && new File(mods(), n).isDirectory() && !a.contains(n)) a.add(n);
+        Set<String> have = installed().keySet();
+        try {
+            JSONArray j = new JSONArray(read(new FileInputStream(orderFile())));
+            for (int i = 0; i < j.length(); i++) {
+                JSONObject o = j.getJSONObject(i);
+                if (o.optBoolean("enabled") && have.contains(o.optString("id"))) a.add(o.optString("id"));
+            }
+        } catch (Exception e) { /* ainda sem arquivo */ }
         return a;
     }
 
-    void move(String name, boolean on, String before) {
-        if (name.equals(before)) return;
+    void save(ArrayList<String> on) {
+        try (PrintWriter w = new PrintWriter(orderFile(), "UTF-8")) {
+            JSONArray j = new JSONArray();
+            for (String id : on) j.put(new JSONObject().put("id", id).put("enabled", true));
+            for (String id : installed().keySet())
+                if (!on.contains(id)) j.put(new JSONObject().put("id", id).put("enabled", false));
+            w.print(j.toString());
+        } catch (Exception e) { toast("Error: " + e.getMessage()); }
+    }
+
+    void move(String id, boolean on, String before) {
+        if (id.equals(before)) return;
         ArrayList<String> a = active();
-        a.remove(name);
+        a.remove(id);
         if (on) {
             int i = before == null ? -1 : a.indexOf(before);
-            a.add(i < 0 ? a.size() : i, name);
+            a.add(i < 0 ? a.size() : i, id);
         }
-        prefs.edit().putString("active", String.join("\n", a)).apply();
+        save(a);
         page.post(this::draw);
     }
 
     void drawMods() {
         ArrayList<String> on = active(), off = new ArrayList<>();
-        File[] list = mods().listFiles(File::isDirectory);
-        if (list != null) for (File m : list)
-            if (!on.contains(m.getName())) off.add(m.getName());
-        Collections.sort(off);
+        for (String id : installed().keySet()) if (!on.contains(id)) off.add(id);
         LinearLayout cols = column(LinearLayout.HORIZONTAL);
-        modColumn(cols, "★ ACTIVE MODS ★", on, true);
-        modColumn(cols, "★ INACTIVE MODS ★", off, false);
+        modColumn(cols, "ACTIVE MODS", on, true);
+        modColumn(cols, "INACTIVE MODS", off, false);
         page.addView(cols, new LinearLayout.LayoutParams(-1, 0, 1));
-        text(page, "Long-press and drag. Higher mods have priority.", 12);
+        text(page, "Long-press and drag. Mods load from top to bottom.", 12);
         button(page, "Import mod (.zip)", v -> pick(PICK_MOD));
+    }
+
+    // copia os mods de exemplo do APK na primeira vez
+    void seed(String path) throws IOException {
+        String[] children = getAssets().list(path);
+        File out = new File(getFilesDir(), path);
+        if (children.length > 0) {
+            out.mkdirs();
+            for (String c : children) seed(path + "/" + c);
+            return;
+        }
+        try (InputStream in = getAssets().open(path); OutputStream o = new FileOutputStream(out)) {
+            byte[] buf = new byte[4096];
+            for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
+        }
     }
 
     void modColumn(LinearLayout cols, String title, ArrayList<String> names, boolean on) {
@@ -185,7 +264,7 @@ public class MainActivity extends Activity {
         text(c, title, 18);
         if (names.isEmpty()) text(c, "- None -", 14);
         for (String n : names) {
-            TextView row = text(c, n, 16);
+            TextView row = text(c, installed().get(n), 16);
             row.setPadding(24, 24, 24, 24);
             row.setOnLongClickListener(v -> v.startDragAndDrop(
                 ClipData.newPlainText("mod", n), new View.DragShadowBuilder(v), n, 0));
@@ -307,23 +386,21 @@ public class MainActivity extends Activity {
         if (!tmp.renameTo(rom())) throw new IOException("could not save the file");
     }
 
-    // Zip do mod: NomeDoMod/arquivos...
-    void importMod(InputStream in) throws IOException {
-        String base = mods().getCanonicalPath() + File.separator;
-        ZipInputStream z = new ZipInputStream(in);
-        byte[] buf = new byte[65536];
-        int count = 0;
-        for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
-            if (e.isDirectory() || !e.getName().contains("/")) continue;
-            File f = new File(mods(), e.getName());
-            if (!f.getCanonicalPath().startsWith(base)) throw new IOException("unsafe zip");
-            f.getParentFile().mkdirs();
-            try (OutputStream out = new FileOutputStream(f)) {
-                for (int n; (n = z.read(buf)) > 0; ) out.write(buf, 0, n);
+    // O .zip fica como esta: o motor le o mod direto dele
+    void importMod(InputStream in) throws Exception {
+        File tmp = new File(getFilesDir(), "mod.tmp.zip");
+        try (OutputStream out = new FileOutputStream(tmp)) {
+            byte[] buf = new byte[65536];
+            long total = 0;
+            for (int n; (n = in.read(buf)) > 0; ) {
+                if ((total += n) > 256L << 20) throw new IOException("mod is too large");
+                out.write(buf, 0, n);
             }
-            count++;
         }
-        if (count == 0) throw new IOException("the zip needs a folder containing the mod files");
+        JSONObject j = manifest(tmp);
+        if (j == null) { tmp.delete(); throw new IOException("no mod.json in this zip"); }
+        String name = j.optString("id", "mod").replaceAll("[^A-Za-z0-9_-]", "_");
+        if (!tmp.renameTo(new File(mods(), name + ".zip"))) throw new IOException("could not save the mod");
     }
 
     void play() {

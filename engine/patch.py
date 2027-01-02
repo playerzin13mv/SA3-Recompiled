@@ -156,3 +156,6 @@ static int GameMain(int argc, char **argv)
 
 # a imagem desenhada por CPU so era copiada para a tela no modo headless
 edit(SDL, 'if (headless) {\n            SDL_RenderCopy(sdlRenderer, sdlTexture,', 'if (!GpuMode()) {\n            SDL_RenderCopy(sdlRenderer, sdlTexture,')
+
+# sem isso o SDL trata o acelerometro do celular como um controle (inclinar = cima/baixo)
+edit(SDL, 'SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "1");', 'SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");\n    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "1");')
