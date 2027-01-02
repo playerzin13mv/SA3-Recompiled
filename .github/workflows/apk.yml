@@ -58,8 +58,8 @@ jobs:
         with: { python-version: '3.12' }
       - shell: bash
         run: |
-          pip install pyinstaller==6.11.1
-          pyinstaller --onefile --windowed --name SA3Launcher launcher/launcher.py
+          pip install pyinstaller==6.11.1 pillow==11.0.0
+          pyinstaller --onefile --windowed --name SA3Launcher --add-data launcher/assets:assets --hidden-import PIL._tkinter_finder launcher/launcher.py
           cp dist/SA3Launcher* sa3mac/dist/
       - run: tar -czf "SA3-Recompiled-v$V-linux.tar.gz" -C sa3mac/dist . && gh release upload "$TAG" "SA3-Recompiled-v$V-linux.tar.gz"
   windows:
@@ -84,8 +84,8 @@ jobs:
         with: { python-version: '3.12' }
       - shell: bash
         run: |
-          pip install pyinstaller==6.11.1
-          pyinstaller --onefile --windowed --name SA3Launcher launcher/launcher.py
+          pip install pyinstaller==6.11.1 pillow==11.0.0
+          pyinstaller --onefile --windowed --name SA3Launcher --add-data launcher/assets:assets --hidden-import PIL._tkinter_finder launcher/launcher.py
           cp dist/SA3Launcher* sa3mac/dist/
       - run: (cd sa3mac/dist && zip -qr "../../SA3-Recompiled-v$V-windows.zip" .)
       - shell: bash
@@ -105,7 +105,7 @@ jobs:
         with: { python-version: '3.12' }
       - shell: bash
         run: |
-          pip install pyinstaller==6.11.1
-          pyinstaller --onefile --windowed --name SA3Launcher launcher/launcher.py
+          pip install pyinstaller==6.11.1 pillow==11.0.0
+          pyinstaller --onefile --windowed --name SA3Launcher --add-data launcher/assets:assets --hidden-import PIL._tkinter_finder launcher/launcher.py
           cp dist/SA3Launcher sa3mac/
       - run: cd sa3mac && tar -czf "../SA3-Recompiled-v$V-macos.tar.gz" sa3 SA3Launcher data mods && cd .. && gh release upload "$TAG" "SA3-Recompiled-v$V-macos.tar.gz"
