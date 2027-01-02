@@ -107,5 +107,5 @@ jobs:
         run: |
           pip install pyinstaller==6.11.1
           pyinstaller --onefile --windowed --name SA3Launcher launcher/launcher.py
-          cp dist/SA3Launcher* sa3mac/
+          cp dist/SA3Launcher sa3mac/
       - run: cd sa3mac && tar -czf "../SA3-Recompiled-v$V-macos.tar.gz" sa3 SA3Launcher data mods && cd .. && gh release upload "$TAG" "SA3-Recompiled-v$V-macos.tar.gz"
