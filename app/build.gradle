@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'io.github.sa3port'
     compileSdk 34
-    defaultConfig { applicationId 'io.github.sa3port'; minSdk 26; ndk { abiFilters "arm64-v8a" }; targetSdk 34; versionCode 17; versionName '0.17' }
+    defaultConfig { applicationId 'io.github.sa3port'; minSdk 26; ndk { abiFilters "arm64-v8a" }; targetSdk 34; versionCode 18; versionName '0.18' }
 }
 android.applicationVariants.all { v ->
     v.outputs.all { outputFileName = "SA3-Recompiled-v${v.versionName}.apk" }

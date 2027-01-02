@@ -379,6 +379,7 @@ public class MainActivity extends Activity {
                 line.setPadding(0, dp(6), 0, dp(6));
                 line.addView(icon(id), new LinearLayout.LayoutParams(dp(32), dp(32)));
                 TextView name = text(line, "  " + installed().get(id), 16);
+                name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
                 boolean selected = ordering && c == col && i == row;
                 if (selected) {
                     name.setTextColor(0xFFFFE000);
@@ -428,7 +429,7 @@ public class MainActivity extends Activity {
         card.addView(icon(id), new LinearLayout.LayoutParams(dp(96), dp(96)));
         LinearLayout side = column(LinearLayout.VERTICAL);
         side.setPadding(dp(16), 0, 0, 0);
-        text(side, installed().get(id), 22);
+        text(side, installed().get(id), 22).setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         ScrollView sv = new ScrollView(this);
         LinearLayout body = column(LinearLayout.VERTICAL);
         text(body, details.get(id).optString("description", "No description."), 14);
@@ -562,7 +563,7 @@ public class MainActivity extends Activity {
 
     // O .zip fica como esta: o motor le o mod direto dele
     void importMod(InputStream in) throws Exception {
-        File tmp = new File(getFilesDir(), "mod.tmp.zip");
+        File tmp = new File(mods(), "import.tmp");
         try (OutputStream out = new FileOutputStream(tmp)) {
             byte[] buf = new byte[65536];
             long total = 0;
@@ -571,6 +572,9 @@ public class MainActivity extends Activity {
                 out.write(buf, 0, n);
             }
         }
+        File zip = new File(mods(), "import.tmp.zip");
+        if (!tmp.renameTo(zip)) throw new IOException("could not save the mod");
+        tmp = zip;
         JSONObject j = manifest(tmp);
         if (j == null) { tmp.delete(); throw new IOException("no mod.json in this zip"); }
         String name = j.optString("id", "mod").replaceAll("[^A-Za-z0-9_-]", "_");

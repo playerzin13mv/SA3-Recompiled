@@ -5,6 +5,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.rel.outputs.tag }}
+      version: ${{ steps.rel.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - name: Motor
@@ -30,6 +33,57 @@ jobs:
         env:
           KEY: ${{ secrets.KEYSTORE }}
       - run: gradle assembleDebug
-      - run: gh release create "build-${{ github.run_number }}-${{ github.run_attempt }}" app/build/outputs/apk/debug/*.apk symbols.txt --target "$GITHUB_SHA" --title "SA3 Recompiled (build ${{ github.run_number }})" --notes "APK de teste"
+      - id: rel
         env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${{ github.run_number }}-${{ github.run_attempt }}"
+          V=$(grep -o "versionName '[^']*'" app/build.gradle | cut -d"'" -f2)
+          gh release create "$TAG" app/build/outputs/apk/debug/*.apk symbols.txt --target "$GITHUB_SHA" --title "SA3 Recompiled v$V" --notes "Test build. Only the Android version has been tried on a device."
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+  linux:
+    needs: build
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.build.outputs.tag }}
+      V: ${{ needs.build.outputs.version }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libsdl2-dev libpng-dev libogg-dev libvorbis-dev
+      - run: git clone --depth 1 https://github.com/SFRMacPorts/sa3mac && cd sa3mac && bash ../engine/pc_build.sh "$GITHUB_WORKSPACE/engine"
+      - run: tar -czf "SA3-Recompiled-v$V-linux.tar.gz" -C sa3mac/dist . && gh release upload "$TAG" "SA3-Recompiled-v$V-linux.tar.gz"
+  windows:
+    needs: build
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.build.outputs.tag }}
+      V: ${{ needs.build.outputs.version }}
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: git zip python mingw-w64-x86_64-clang mingw-w64-x86_64-gcc mingw-w64-x86_64-pkgconf mingw-w64-x86_64-SDL2 mingw-w64-x86_64-libpng mingw-w64-x86_64-libogg mingw-w64-x86_64-libvorbis
+      - run: git clone --depth 1 https://github.com/SFRMacPorts/sa3mac && cd sa3mac && bash ../engine/pc_build.sh "$(cd ../engine && pwd)"
+      - run: (cd sa3mac/dist && zip -qr "../../SA3-Recompiled-v$V-windows.zip" .)
+      - shell: bash
+        run: gh release upload "$TAG" "SA3-Recompiled-v$V-windows.zip"
+  macos:
+    needs: build
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.build.outputs.tag }}
+      V: ${{ needs.build.outputs.version }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install sdl2 libpng libogg libvorbis pkg-config
+      - run: git clone --depth 1 https://github.com/SFRMacPorts/sa3mac && cd sa3mac && make -j4
+      - run: cd sa3mac && tar -czf "../SA3-Recompiled-v$V-macos.tar.gz" sa3 data mods && cd .. && gh release upload "$TAG" "SA3-Recompiled-v$V-macos.tar.gz"
