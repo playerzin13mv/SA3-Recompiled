@@ -81,20 +81,30 @@ public class MainActivity extends Activity {
         draw();
     }
 
-    void exportSprites() {
-        File from = new File(getFilesDir(), "vanilla/sprites/sonic");
+    boolean exporting;
+
+    // copia tudo o que o motor extraiu, como modelo para mods
+    void exportTemplate() {
+        File from = new File(getFilesDir(), "vanilla");
         if (!GameFolder.allowed(this)) { GameFolder.ask(this); return; }
         if (!from.isDirectory()) { toast("Press PLAY once first"); return; }
-        File mod = new File(GameFolder.dir(this, "templates"), "my_sonic");
-        try {
-            GameFolder.copy(from, new File(mod, "sprites/sonic"), ".png");
-            File json = new File(mod, "mod.json");
-            if (!json.exists()) try (PrintWriter w = new PrintWriter(json, "UTF-8")) {
-                w.print("{\"id\":\"my_sonic\",\"name\":\"My Sonic\",\"version\":\"1.0\",\"api_version\":2}");
-            }
-            new File(mod, "main.lua").createNewFile();
-            toast("Exported to SA3Recompiled/templates/my_sonic");
-        } catch (IOException e) { toast("Error: " + e.getMessage()); }
+        if (exporting) return;
+        exporting = true;
+        toast("Exporting everything, this can take a few minutes...");
+        final File mod = new File(GameFolder.dir(this, "templates"), "full_template");
+        new Thread(() -> {
+            String msg = "Exported to SA3Recompiled/templates/full_template";
+            try {
+                GameFolder.copy(from, mod, "");
+                File json = new File(mod, "mod.json");
+                if (!json.exists()) try (PrintWriter w = new PrintWriter(json, "UTF-8")) {
+                    w.print("{\"id\":\"my_mod\",\"name\":\"My Mod\",\"version\":\"1.0\",\"api_version\":2}");
+                }
+                new File(mod, "main.lua").createNewFile();
+            } catch (IOException e) { msg = "Error: " + e.getMessage(); }
+            final String done = msg;
+            runOnUiThread(() -> { exporting = false; toast(done); });
+        }).start();
     }
 
     void draw() {
@@ -157,7 +167,7 @@ public class MainActivity extends Activity {
         go.setTextSize(24);
         go.setBackground(box(0xFFE0A100));
         if (!GameFolder.allowed(this)) button(page, "Allow storage access (game folder)", v -> GameFolder.ask(this));
-        button(page, "Export Sonic sprites", v -> exportSprites());
+        button(page, "Export mod template", v -> exportTemplate());
         LinearLayout row = column(LinearLayout.HORIZONTAL);
         page.addView(row);
         half(button(row, "Select ROM", v -> pick(PICK_ROM)));

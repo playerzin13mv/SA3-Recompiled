@@ -87,7 +87,7 @@ def render():
         box((140, 160, 940, 204), (34, 197, 94, 90) if ok else (239, 68, 68, 90))
         text(158, 182, "ROM ready" if ok else "No ROM selected", 16)
         button((140, 216, 940, 282), "PLAY", play, GOLD, 30)
-        for i, (t, fn) in enumerate((("Select ROM", pick_rom), ("Export Sonic sprites", export), ("Open game folder", folder))):
+        for i, (t, fn) in enumerate((("Select ROM", pick_rom), ("Export mod template", export), ("Open game folder", folder))):
             button((140 + i * 270, 296, 400 + i * 270, 342), t, fn, GLASS)
         text(540, 380, "WASD move   J jump   K action   Q/E L/R   Enter start", 14, "#9DBBFF", "mm")
     elif S["tab"] == 1:
@@ -208,12 +208,17 @@ def import_mod():
         else: S["msg"] = "No mod.json in this zip"
 
 def export():
-    src = os.path.join(PREF, "vanilla", "sprites", "sonic"); mod = os.path.join(PREF, "templates", "my_sonic")
+    src, mod = os.path.join(PREF, "vanilla"), os.path.join(PREF, "templates", "full_template")
     if not os.path.isdir(src): S["msg"] = "Press PLAY once first"; return
-    shutil.copytree(src, os.path.join(mod, "sprites", "sonic"), dirs_exist_ok=False) if not os.path.exists(mod) else None
-    with open(os.path.join(mod, "mod.json"), "w") as f: json.dump({"id": "my_sonic", "name": "My Sonic", "api_version": 2}, f)
-    open(os.path.join(mod, "main.lua"), "a").close()
-    S["msg"] = "Exported to templates/my_sonic"
+    def keep(a, b):  # nunca apaga o que ja foi editado
+        if not os.path.exists(b): shutil.copy(a, b)
+    try:
+        shutil.copytree(src, mod, copy_function=keep, dirs_exist_ok=True)
+        if not os.path.exists(os.path.join(mod, "mod.json")):
+            with open(os.path.join(mod, "mod.json"), "w") as f: json.dump({"id": "my_mod", "name": "My Mod", "api_version": 2}, f)
+        open(os.path.join(mod, "main.lua"), "a").close()
+        S["msg"] = "Exported to templates/full_template"
+    except OSError as e: S["msg"] = str(e)
 
 def folder():
     if sys.platform == "win32": os.startfile(PREF)
