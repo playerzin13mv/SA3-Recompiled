@@ -1,4 +1,4 @@
-import pathlib
+import pathlib, re
 p = pathlib.Path('src/platform/pret_sdl/sdl2.c')
 s = p.read_text()
 def sub(old, new):
@@ -166,3 +166,8 @@ edit('src/platform/shared/mod_loader.c', 'Platform_BuildPrefFilePath(outBuf, out
 LOG = '(getenv("SA3_LOG") ? getenv("SA3_LOG") : "motor.log")'
 edit(SDL, 'freopen("motor.log", "w", stdout);', 'freopen(%s, "w", stdout);' % LOG)
 edit(SDL, 'freopen("motor.log", "a", stderr);', 'freopen(%s, "a", stderr);' % LOG)
+
+# cada marca no log so uma vez (antes repetia a cada quadro)
+f = pathlib.Path(SDL)
+f.write_text(re.sub(r'printf\("\[APP\] [^"]*\\n"\);( fflush\(stdout\);)?',
+                    lambda m: '{ static int once; if (!once++) { ' + m.group(0) + ' } }', f.read_text()))

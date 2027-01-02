@@ -96,7 +96,7 @@ void Debug_Install(void)
     sa.sa_flags = SA_ONSTACK;
     int sigs[] = { SIGSEGV, SIGBUS, SIGABRT, SIGFPE, SIGILL, SIGUSR2 };
     for (int k = 0; k < 6; k++) sigaction(sigs[k], &sa, NULL);
-    pthread_create(&t, NULL, watch, NULL);
+    (void)t; (void)watch; /* vigia desligado: o jogo ja abre */
 }
 
 /* O jogo roda numa thread com pilha grande: a thread do SDL no Android e pequena demais. */

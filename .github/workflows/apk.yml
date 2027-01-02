@@ -14,13 +14,14 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/SFRMacPorts/sa3mac
           (cd sa3mac && bash ../engine/build.sh "$GITHUB_WORKSPACE/engine")
+          cp sa3mac/symbols.txt .
+          (cd sa3mac && bash ../engine/build.sh "$GITHUB_WORKSPACE/engine" armeabi-v7a) || echo "::warning::versao 32 bits falhou"
           M=app/src/main
           mkdir -p $M/jniLibs/arm64-v8a $M/assets $M/java/org/libsdl
-          cp sa3mac/libmain.so sa3mac/deps/prefix/lib/libSDL2.so $M/jniLibs/arm64-v8a/
+          cp -r sa3mac/out/. $M/jniLibs/
           cp -r sa3mac/data $M/assets/
           cp -r sa3mac/mods $M/assets/
-          cp -r sa3mac/deps/sdl/android-project/app/src/main/java/org/libsdl/app $M/java/org/libsdl/
-          cp sa3mac/symbols.txt .
+          cp -r sa3mac/deps/arm64-v8a/sdl/android-project/app/src/main/java/org/libsdl/app $M/java/org/libsdl/
           rm -rf sa3mac
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
@@ -48,11 +49,18 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ needs.build.outputs.tag }}
       V: ${{ needs.build.outputs.version }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y clang libsdl2-dev libpng-dev libogg-dev libvorbis-dev
       - run: git clone --depth 1 https://github.com/SFRMacPorts/sa3mac && cd sa3mac && bash ../engine/pc_build.sh "$GITHUB_WORKSPACE/engine"
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - shell: bash
+        run: |
+          pip install pyinstaller==6.11.1
+          pyinstaller --onefile --windowed --name SA3Launcher launcher/launcher.py
+          cp dist/SA3Launcher* sa3mac/dist/
       - run: tar -czf "SA3-Recompiled-v$V-linux.tar.gz" -C sa3mac/dist . && gh release upload "$TAG" "SA3-Recompiled-v$V-linux.tar.gz"
   windows:
     needs: build
@@ -72,6 +80,13 @@ jobs:
           update: true
           install: git zip python mingw-w64-x86_64-clang mingw-w64-x86_64-gcc mingw-w64-x86_64-pkgconf mingw-w64-x86_64-SDL2 mingw-w64-x86_64-libpng mingw-w64-x86_64-libogg mingw-w64-x86_64-libvorbis
       - run: git clone --depth 1 https://github.com/SFRMacPorts/sa3mac && cd sa3mac && bash ../engine/pc_build.sh "$(cd ../engine && pwd)"
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - shell: bash
+        run: |
+          pip install pyinstaller==6.11.1
+          pyinstaller --onefile --windowed --name SA3Launcher launcher/launcher.py
+          cp dist/SA3Launcher* sa3mac/dist/
       - run: (cd sa3mac/dist && zip -qr "../../SA3-Recompiled-v$V-windows.zip" .)
       - shell: bash
         run: gh release upload "$TAG" "SA3-Recompiled-v$V-windows.zip"
@@ -86,4 +101,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: brew install sdl2 libpng libogg libvorbis pkg-config
       - run: git clone --depth 1 https://github.com/SFRMacPorts/sa3mac && cd sa3mac && make -j4
-      - run: cd sa3mac && tar -czf "../SA3-Recompiled-v$V-macos.tar.gz" sa3 data mods && cd .. && gh release upload "$TAG" "SA3-Recompiled-v$V-macos.tar.gz"
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - shell: bash
+        run: |
+          pip install pyinstaller==6.11.1
+          pyinstaller --onefile --windowed --name SA3Launcher launcher/launcher.py
+          cp dist/SA3Launcher* sa3mac/
+      - run: cd sa3mac && tar -czf "../SA3-Recompiled-v$V-macos.tar.gz" sa3 SA3Launcher data mods && cd .. && gh release upload "$TAG" "SA3-Recompiled-v$V-macos.tar.gz"
