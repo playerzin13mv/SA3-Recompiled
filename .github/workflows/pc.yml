@@ -1,0 +1,38 @@
+name: PC
+on:
+  workflow_dispatch:
+  push:
+    paths: ['engine/**', '.github/workflows/pc.yml']
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libsdl2-dev libpng-dev libogg-dev libvorbis-dev
+      - run: git clone --depth 1 https://github.com/SFRMacPorts/sa3mac && cd sa3mac && bash ../engine/pc_build.sh "$GITHUB_WORKSPACE/engine"
+      - run: tar -czf SA3-Recompiled-linux.tar.gz -C sa3mac/dist . && gh release create "linux-${{ github.run_number }}-${{ github.run_attempt }}" SA3-Recompiled-linux.tar.gz --target "$GITHUB_SHA" --latest=false --notes "Teste Linux"
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: git zip python mingw-w64-x86_64-clang mingw-w64-x86_64-gcc mingw-w64-x86_64-pkgconf mingw-w64-x86_64-SDL2 mingw-w64-x86_64-libpng mingw-w64-x86_64-libogg mingw-w64-x86_64-libvorbis mingw-w64-x86_64-github-cli
+      - run: git clone --depth 1 https://github.com/SFRMacPorts/sa3mac && cd sa3mac && bash ../engine/pc_build.sh "$(cd ../engine && pwd)"
+      - run: (cd sa3mac/dist && zip -qr ../../SA3-Recompiled-windows.zip .) && gh release create "windows-${{ github.run_number }}-${{ github.run_attempt }}" SA3-Recompiled-windows.zip --target "$GITHUB_SHA" --latest=false --notes "Teste Windows"
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install sdl2 libpng libogg libvorbis pkg-config
+      - run: git clone --depth 1 https://github.com/SFRMacPorts/sa3mac && cd sa3mac && make -j4
+      - run: cd sa3mac && tar -czf ../SA3-Recompiled-macos.tar.gz sa3 data mods && cd .. && gh release create "macos-${{ github.run_number }}-${{ github.run_attempt }}" SA3-Recompiled-macos.tar.gz --target "$GITHUB_SHA" --latest=false --notes "Teste macOS"
