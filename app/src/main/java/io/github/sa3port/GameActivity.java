@@ -19,12 +19,21 @@ public class GameActivity extends SDLActivity {
         try { copy("data"); } catch (IOException e) { throw new RuntimeException(e); }
         new File(getFilesDir(), "progress.txt").delete();
         super.onCreate(b);
+        touch = new TouchControls(this);
+        addContentView(touch, new ViewGroup.LayoutParams(-1, -1));
         showLoading();
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
         if (focus) MainActivity.immersive(getWindow());
+    }
+
+    private TouchControls touch;
+
+    @Override protected void onPause() {
+        if (touch != null) touch.releaseAll();
+        super.onPause();
     }
 
     // Tela de carregamento: le o progresso que o motor grava
