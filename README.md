@@ -2,7 +2,7 @@
 
 An unofficial, work-in-progress Android port of *Sonic Advance 3*.
 
-> **Current status: experimental.** The engine is included in the APK, but the game is still being brought up and has no touch controls.
+> **Current status: experimental.** The Android version boots and is playable with touch controls. The PC versions are early test builds. Ghost Sync does not work yet.
 
 ## Screenshots
 Captured from the Linux build.
@@ -16,16 +16,33 @@ Captured from the Linux build.
 ## Features
 | Feature | Status |
 |---|---|
-| Landscape launcher (Play, Mods, Multiplayer tabs) | Available |
+| Launcher (Play, Mods, Online tabs) on Android and PC | Available |
 | ROM import with checksum verification | Available |
-| Mod import, drag-and-drop enable and ordering | Interface only |
+| Mod import, activate and reorder | Available |
+| Export a mod template from your ROM data | Experimental |
 | Game engine on Android | Experimental |
-| Touch controls | Planned |
+| Touch controls | Available |
 | Ghost Sync (see other players as ghosts, no collision) | Planned (settings screen only) |
 
 ## Requirements
-- Android 7.0 or newer. The engine is being built for 64-bit ARM (arm64-v8a) on Android 8.0 or newer.
-- Your own dump of the **European** version of the game.
+You need your own dump of the **European** version of the game on every platform (see [The ROM](#the-rom)).
+
+| Platform | Needs | Tested |
+|---|---|---|
+| Android | Android 8.0 or newer, ARM 32-bit or 64-bit | 64-bit only |
+| Windows | 64-bit (x86-64). Libraries are included in the zip | No |
+| Linux | x86-64 with glibc 2.35 or newer, SDL2, libpng and libvorbis | Boots and plays in a virtual display |
+| macOS | Apple Silicon (M1 or newer) with Homebrew libraries | No |
+
+Linux (Debian/Ubuntu):
+
+    sudo apt install libsdl2-2.0-0 libpng16-16 libvorbis0a libvorbisenc2
+
+macOS:
+
+    brew install sdl2 libpng libogg libvorbis
+
+On PC, extract the archive and run **SA3Launcher**. Keyboard: WASD to move, J jump, K action, Q/E for L/R, Enter for Start.
 
 ## The ROM
 **No ROM or game assets are included, and none will be provided.**
@@ -40,17 +57,16 @@ Captured from the Linux build.
 The file name does not matter. The USA and Japanese versions are rejected.
 
 ## Install and run
-1. Download `SA3-Recompiled-vX.Y.apk` from **Releases**.
-2. Allow installation from your browser or file manager, then install.
-3. Open the app, go to **Play** and choose **Select ROM**.
-4. Press **PLAY**. The first launch extracts data from the ROM and can take a while.
+**Android:** download `SA3-Recompiled-vX.Y.apk` from **Releases**, install it, open **Play**, choose **Select ROM** and press **PLAY**. Allow storage access to use the `SA3Recompiled` folder.
 
-If Android refuses to install an update, uninstall the old version first (this deletes the imported ROM and mods).
+**PC:** download the archive for your system, extract it, run **SA3Launcher**, choose **Select ROM** and press **PLAY**.
+
+The first launch extracts data from the ROM and can take a while.
 
 ## Mods
-In the **Mods** tab, tap **Import mod (.zip)**. The zip must contain a folder with the mod files. Long-press a mod and drag it between the inactive and active columns. Higher entries have priority.
+In the **Mods** tab, use **Import mod (.zip)**. Tap a mod to activate or deactivate it, and use **Change order** to move it. Mods load from top to bottom.
 
-The engine this port is based on has its own Lua mod format (`mod.json` plus `main.lua`). Support for it in the launcher is still to be done.
+Mods use the engine's Lua format (`mod.json` plus `main.lua` and the replaced files). **Export mod template** copies the data extracted from your ROM as a starting point. Do not share that template: it contains SEGA's assets.
 
 ## Building
 GitHub Actions does the work:
